@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { x as extract } from "tar";
 
@@ -8,6 +9,16 @@ const REPOSITORY = "Damet24/Astra2D";
 const API_BASE = `https://api.github.com/repos/${REPOSITORY}`;
 const RELEASE_URL = `${API_BASE}/releases/latest`;
 const TAGS_URL = `${API_BASE}/tags?per_page=1`;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PACKAGE_ROOT = path.resolve(HERE, "..", "..");
+const DEV_ENGINE_SOURCE = path.resolve(PACKAGE_ROOT, "..", "engine");
+const PACKAGED_ENGINE_SOURCE = path.join(PACKAGE_ROOT, "assets", "engine");
+
+export function findLocalEngineSource() {
+  return [DEV_ENGINE_SOURCE, PACKAGED_ENGINE_SOURCE].find((candidate) =>
+    fs.existsSync(path.join(candidate, "engine.lua")),
+  );
+}
 
 function headers() {
   const result = {

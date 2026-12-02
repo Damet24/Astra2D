@@ -3,19 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CliError } from "../errors.js";
-import { downloadEngine } from "../services/engineSource.js";
+import {
+  downloadEngine,
+  findLocalEngineSource,
+} from "../services/engineSource.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PACKAGE_ROOT = path.resolve(HERE, "..", "..");
-const DEV_ENGINE_SOURCE = path.resolve(PACKAGE_ROOT, "..", "engine");
-const PACKAGED_ENGINE_SOURCE = path.join(PACKAGE_ROOT, "assets", "engine");
 const TEMPLATE_SOURCE = path.join(HERE, "..", "templates", "project");
-
-function findLocalEngineSource() {
-  return [DEV_ENGINE_SOURCE, PACKAGED_ENGINE_SOURCE].find((candidate) =>
-    fs.existsSync(path.join(candidate, "engine.lua")),
-  );
-}
 
 export const USAGE = "Uso: astra2d init <project-name> [ruta]";
 
