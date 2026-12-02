@@ -2,7 +2,7 @@
 
 All notable versions of Astra 2D are documented in this file.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-02
 
 ### Added
 
@@ -11,11 +11,20 @@ All notable versions of Astra 2D are documented in this file.
 - `Collider.tag` is recorded per fixture; collision start and end events expose fixture tags and sensor flags, including entity-relative fields in `World` collision callbacks.
 - Engine-wide and `Scene.new()`-owned timer and counter managers enqueue events on their respective event managers; English and Spanish API references document their lifecycle and limits.
 - `EventManager:clear()` clears listeners, queued events and pending operations.
+- Game-specific factories in `game/ecs/factory/` create players, enemies, collectibles, and walls; the level uses `MapQuery` to locate top-level Tiled objects.
+- An engine-only test suite, LÖVE integration tests, and a GitHub Actions workflow. `sh tests/run-all.sh` also runs the CLI tests.
 
 ### Changed
 
 - `renderSystem` now uses `World:query2` to collect transforms and sprites.
 - Engine advances global timers before event dispatch; SceneManager advances scene timers before each selected scene update, dispatches scene events afterward, and clears scene services after destruction. Engine clears global services on quit.
+- **Migration:** `Scene.new()` now reserves `events`, `timers`, and `counters` for scene-owned services. Rename any existing scene fields with those names. Global events, scene events, and `world.events` are separate queues.
+- The demo level tracks score with a scene counter: crossing 100 points resets the counter and awards an extra life. The village map contains additional collectibles.
+- Tests tied to the demo game were removed from the engine suite; resource and scene integration tests now use synthetic fixtures.
+
+### Known issues
+
+- The demo's score counter resets to zero when awarding an extra life, discarding points above 100 and any additional points added before the queued event is dispatched.
 
 ## [0.3.0] - 2026-11-24
 
