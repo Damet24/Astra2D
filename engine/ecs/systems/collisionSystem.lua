@@ -5,8 +5,9 @@ function CollisionSystem.init(world)
 
     world.physics:setCallbacks(function(first, second, contact)
         local normalX, normalY
+        local sensorA, sensorB = first:isSensor(), second:isSensor()
 
-        if not first:isSensor() and not second:isSensor() then
+        if not sensorA and not sensorB then
             normalX, normalY = contact:getNormal()
         end
 
@@ -22,6 +23,9 @@ function CollisionSystem.init(world)
             entityA = first:getUserData(),
             entityB = second:getUserData(),
 
+            tagA = world.fixtureTags[first],
+            tagB = world.fixtureTags[second],
+
             normalX = normalX,
             normalY = normalY,
 
@@ -31,14 +35,18 @@ function CollisionSystem.init(world)
             velocityBX = velocityBX,
             velocityBY = velocityBY,
 
-            sensorA = first:isSensor(),
-            sensorB = second:isSensor(),
+            sensorA = sensorA,
+            sensorB = sensorB,
         })
     end, function(first, second)
         table.insert(world.pendingContacts, {
             name = "collision_ended",
             entityA = first:getUserData(),
             entityB = second:getUserData(),
+            tagA = world.fixtureTags[first],
+            tagB = world.fixtureTags[second],
+            sensorA = first:isSensor(),
+            sensorB = second:isSensor(),
         })
     end)
 end

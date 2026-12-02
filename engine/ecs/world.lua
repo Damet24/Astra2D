@@ -13,6 +13,7 @@ function World.new(xg, yg, slepp)
 	self.components = {}
 	self.systems = {}
 	self.pendingDestroy = {}
+	self.fixtureTags = {}
 
 	self.events = EventManager.new()
 	self.physics = PhysicsWorld.new(xg, yg, slepp)
@@ -39,6 +40,9 @@ function World:flushDestroy()
 	for entity in pairs(self.pendingDestroy) do
 		local rigidBody = self:getComponent(entity, Components.RigidBody)
 		if rigidBody and rigidBody.body and not rigidBody.body:isDestroyed() then
+			for _, fixture in ipairs(rigidBody.body:getFixtures()) do
+				self.fixtureTags[fixture] = nil
+			end
 			rigidBody.body:destroy()
 		end
 		self.entities[entity] = nil
@@ -207,11 +211,27 @@ local function createCollisionInfo(contact, entityIsA)
         }
     end
 
+    local selfTag, otherTag = contact.tagA, contact.tagB
+    local selfSensor, otherSensor = contact.sensorA, contact.sensorB
+
+    if not entityIsA then
+        selfTag, otherTag = contact.tagB, contact.tagA
+        selfSensor, otherSensor = contact.sensorB, contact.sensorA
+    end
+
     return {
         normal = normal,
         selfVelocity = selfVelocity,
         otherVelocity = otherVelocity,
         relativeVelocity = relativeVelocity,
+        tagA = contact.tagA,
+        tagB = contact.tagB,
+        selfTag = selfTag,
+        otherTag = otherTag,
+        sensorA = contact.sensorA,
+        sensorB = contact.sensorB,
+        selfSensor = selfSensor,
+        otherSensor = otherSensor,
     }
 end
 

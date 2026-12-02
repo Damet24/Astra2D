@@ -18,6 +18,8 @@ function PhysicsFactory.create(world, entity)
     fixture:setSensor(collider.sensor or false)
 	CollisionFilter.apply(fixture, collider)
 	fixture:setUserData(entity)
+	world.fixtureTags = world.fixtureTags or {}
+	world.fixtureTags[fixture] = collider.tag
 	rigidBody.body = body
 	return body, fixture
 end
