@@ -1,0 +1,30 @@
+local EventManager = require("engine.core.events")
+local events = EventManager.new()
+local trace = {}
+local old = function() trace[#trace + 1] = "old" end
+
+events:on("old", old)
+events:off("old", old)
+events:emit("old")
+events:clear()
+assert(next(events.events) == nil and next(events.pendingOperations) == nil and next(events.eventQueue) == nil)
+events:dispatch()
+assert(#trace == 0)
+
+events:on("first", function()
+    trace[#trace + 1] = "first"
+    events:emit("queued")
+    events:clear()
+    events:on("later", function() trace[#trace + 1] = "replacement" end)
+end)
+events:on("first", function() trace[#trace + 1] = "second" end)
+events:on("later", function() trace[#trace + 1] = "removed" end)
+events:on("queued", function() trace[#trace + 1] = "queued" end)
+events:emit("first")
+events:emit("later")
+events:dispatch()
+assert(table.concat(trace, ",") == "first,second,replacement")
+assert(next(events.eventQueue) == nil)
+events:dispatch()
+assert(table.concat(trace, ",") == "first,second,replacement")
+print("event clear tests passed")

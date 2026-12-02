@@ -10,6 +10,15 @@ local function merge(t1, t2)
     return result
 end
 
+local function destroyScene(scene)
+    scene:onDestroy()
+    if scene._hasSceneServices then
+        scene.timers:clear()
+        scene.counters:clear()
+        scene.events:clear()
+    end
+end
+
 function SceneManager.new(sceneLoader)
 	assert(sceneLoader, "sceneLoader is required")
 
@@ -88,7 +97,7 @@ function SceneManager:applyPop()
 
     current.scene:onExit()
     table.remove(self.stack)
-    current.scene:onDestroy()
+    destroyScene(current.scene)
 
     local previous = self.stack[#self.stack]
     if previous then
@@ -112,7 +121,7 @@ function SceneManager:applyReplace(sceneId, dependencies)
     if current then
         current.scene:onExit()
         table.remove(self.stack)
-        current.scene:onDestroy()
+        destroyScene(current.scene)
     end
 
     table.insert(self.stack, { id = sceneId, scene = newScene })
@@ -128,7 +137,7 @@ function SceneManager:applyClearAndPush(sceneId, dependencies)
 	end
 
 	for i = #self.stack, 1, -1 do
-		self.stack[i].scene:onDestroy()
+		destroyScene(self.stack[i].scene)
 	end
 
 	self.stack = {
@@ -155,7 +164,7 @@ function SceneManager:applyClear()
     end
 
     for i = #stack, 1, -1 do
-        stack[i].scene:onDestroy()
+        destroyScene(stack[i].scene)
     end
 end
 
@@ -182,7 +191,14 @@ function SceneManager:update(dt)
 
     -- Update scenes from bottom to top
     for i = firstScene, #self.stack do
-        self.stack[i].scene:update(dt)
+        local scene = self.stack[i].scene
+        if scene._hasSceneServices then
+            scene.timers:update(dt)
+        end
+        scene:update(dt)
+        if scene._hasSceneServices then
+            scene.events:dispatch()
+        end
     end
 
 	self:processPendingOperations()

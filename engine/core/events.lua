@@ -48,6 +48,12 @@ function EventManager:off(eventName, callback)
 	})
 end
 
+function EventManager:clear()
+	self.events = {}
+	self.pendingOperations = {}
+	self.eventQueue = {}
+end
+
 function EventManager:flush()
 	local operations = self.pendingOperations
 	self.pendingOperations = {}

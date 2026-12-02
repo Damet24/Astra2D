@@ -6,6 +6,8 @@ local AudioManager = require("engine.audio.audioManager")
 local InputManager = require("engine.input.inputManager")
 local loaders = require("engine.resources.loaders.loaders")
 local EventManager = require("engine.core.events")
+local TimerManager = require("engine.core.timer")
+local CounterManager = require("engine.core.counter")
 
 local Engine = {}
 Engine.__index = Engine
@@ -141,7 +143,11 @@ function Engine.new(config)
     })
 
     self.events = EventManager.new()
+    self.timers = TimerManager.new(self.events)
+    self.counters = CounterManager.new(self.events)
     self.context.events = self.events
+    self.context.timers = self.timers
+    self.context.counters = self.counters
 
     self.sceneLoader = SceneLoader.new({
         scenesPath = config.scenesPath,
@@ -196,6 +202,7 @@ function Engine:update(dt)
         return
     end
 
+    self.timers:update(dt)
     self.events:dispatch()
 
     self.inputManager:update()
@@ -225,6 +232,9 @@ function Engine:quit()
     self.sceneManager:processPendingOperations()
     self.audioManager:shutdown()
     self.resourceManager:releaseAllResources()
+    self.timers:clear()
+    self.counters:clear()
+    self.events:clear()
     self.closed = true
 end
 
