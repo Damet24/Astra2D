@@ -1,4 +1,4 @@
 function love.conf(config)
-	config.modules.audio = false
+	config.identity = "astra2d-resource-integration-tests"
 	config.window.visible = false
 end

@@ -12,6 +12,7 @@ end
 love = {
 	handlers = { resize = function() resizeEvents = resizeEvents + 1 end },
 	graphics = {
+		setBackgroundColor = function() end,
 		getDimensions = function() return screenWidth, screenHeight end,
 		setDefaultFilter = function(filter) calls.filter = filter end,
 		newShader = function() return {} end,

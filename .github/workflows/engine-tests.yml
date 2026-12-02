@@ -1,0 +1,24 @@
+name: Engine tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Run engine tests without the demo game
+        run: |
+          mkdir -p "$RUNNER_TEMP/astra2d-engine-tests"
+          cp -R engine tests "$RUNNER_TEMP/astra2d-engine-tests/"
+          cd "$RUNNER_TEMP/astra2d-engine-tests"
+          sh tests/run.sh

@@ -1,12 +1,17 @@
+local Scene = require("engine.scene.scene")
 local SceneManager = require("engine.scene.sceneManager")
 
 local events = {}
-local dependencies = { marker = "injected" }
+local dependencies = { marker = "injected", nested = {} }
+local overriddenManager = {}
+local manager
+local loader = {}
 
-local function makeScene(sceneId)
-	local scene = {}
-	scene.update = function() end
-	scene.draw = function() end
+function loader:load(sceneId, passedDependencies)
+	assert(passedDependencies ~= dependencies)
+	assert(passedDependencies.marker == dependencies.marker and passedDependencies.nested == dependencies.nested)
+	assert(passedDependencies.manager == (sceneId == "override" and overriddenManager or manager))
+	local scene = Scene.new()
 	for _, callback in ipairs({ "onLoad", "onEnter", "onExit", "onDestroy" }) do
 		scene[callback] = function()
 			table.insert(events, sceneId .. ":" .. callback)
@@ -15,62 +20,64 @@ local function makeScene(sceneId)
 	return scene
 end
 
-local loader = {}
-function loader:load(sceneId, passedDependencies)
-	assert(passedDependencies == dependencies)
-	return makeScene(sceneId)
+local function expect(expected)
+	local actual = table.concat(events, ",")
+	assert(actual == expected, "expected " .. expected .. ", got " .. actual)
+	events = {}
 end
 
-local manager = SceneManager.new(loader)
+manager = SceneManager.new(loader)
 manager:push("first", dependencies)
 manager:push("second", dependencies)
-assert(#manager.stack == 0 and #events == 0)
+assert(dependencies.manager == nil and #manager.stack == 0)
+manager:draw()
+assert(#manager.stack == 0 and #events == 0, "draw must not process queued pushes")
 manager:update(0)
 assert(#manager.stack == 2 and manager.stack[1].id == "first" and manager.stack[2].id == "second")
+expect("first:onLoad,first:onEnter,second:onLoad,first:onExit,second:onEnter")
+
 manager:pop()
+assert(#manager.stack == 2 and #events == 0, "pop must be deferred")
+manager:processPendingOperations()
 assert(#manager.stack == 1 and manager.stack[1].id == "first")
+expect("second:onExit,second:onDestroy,first:onEnter")
 manager:pop()
 manager:pop()
+assert(#manager.stack == 1)
+manager:processPendingOperations()
 assert(#manager.stack == 0)
-assert(table.concat(events, ",") == table.concat({
-	"first:onLoad", "first:onEnter",
-	"second:onLoad", "second:onEnter",
-	"second:onExit", "second:onDestroy", "first:onEnter",
-	"first:onExit", "first:onDestroy",
-}, ","))
+expect("first:onExit,first:onDestroy")
 
-events = {}
 manager:push("old", dependencies)
-manager:update(0)
+manager:processPendingOperations()
+expect("old:onLoad,old:onEnter")
 manager:replace("replacement", dependencies)
+assert(#manager.stack == 1 and manager.stack[1].id == "old" and #events == 0)
+manager:update(0)
 assert(#manager.stack == 1 and manager.stack[1].id == "replacement")
-assert(table.concat(events, ",") == table.concat({
-	"old:onLoad", "old:onEnter",
-	"replacement:onLoad", "old:onExit", "old:onDestroy", "replacement:onEnter",
-}, ","))
+expect("replacement:onLoad,old:onExit,old:onDestroy,replacement:onEnter")
 
-events = {}
 manager = SceneManager.new(loader)
 manager:push("lower", dependencies)
 manager:push("upper", dependencies)
-manager:update(0)
+manager:processPendingOperations()
+expect("lower:onLoad,lower:onEnter,upper:onLoad,lower:onExit,upper:onEnter")
 manager:clearAndPush("fresh", dependencies)
+assert(#manager.stack == 2 and manager.stack[2].id == "upper" and #events == 0)
+manager:processPendingOperations()
 assert(#manager.stack == 1 and manager.stack[1].id == "fresh")
-assert(table.concat(events, ",") == table.concat({
-	"lower:onLoad", "lower:onEnter",
-	"upper:onLoad", "upper:onEnter",
-	"fresh:onLoad",
-	"upper:onExit", "lower:onExit",
-	"upper:onDestroy", "lower:onDestroy",
-	"fresh:onEnter",
-}, ","))
+expect("fresh:onLoad,upper:onExit,lower:onExit,upper:onDestroy,lower:onDestroy,fresh:onEnter")
 
-events = {}
+manager:push("override", { marker = dependencies.marker, nested = dependencies.nested, manager = overriddenManager })
+manager:processPendingOperations()
+assert(manager.stack[2].id == "override")
+expect("override:onLoad,fresh:onExit,override:onEnter")
+
 manager = SceneManager.new(loader)
 manager:push("lower", dependencies)
 manager:push("upper", dependencies)
-manager:update(0)
-events = {}
+manager:processPendingOperations()
+expect("lower:onLoad,lower:onEnter,upper:onLoad,lower:onExit,upper:onEnter")
 manager.stack[2].scene.updateBelow = true
 manager.stack[1].scene.update = function()
 	table.insert(events, "lower:update")
@@ -82,20 +89,21 @@ manager.stack[2].scene.update = function()
 	assert(#manager.stack == 2)
 end
 manager:update(0)
-assert(table.concat(events, ",") == "lower:update,upper:update,duringUpdate:onLoad,duringUpdate:onEnter")
 assert(#manager.stack == 3 and manager.stack[3].id == "duringUpdate")
+expect("lower:update,upper:update,duringUpdate:onLoad,upper:onExit,duringUpdate:onEnter")
 
-events = {}
 manager.stack[3].scene.draw = function()
 	table.insert(events, "draw")
 	manager:push("duringDraw", dependencies)
 	assert(#manager.stack == 3)
 end
 manager:draw()
-assert(table.concat(events, ",") == "draw,duringDraw:onLoad,duringDraw:onEnter")
+assert(#manager.stack == 3 and manager.stack[3].id == "duringUpdate")
+expect("draw")
+manager:processPendingOperations()
 assert(#manager.stack == 4 and manager.stack[4].id == "duringDraw")
+expect("duringDraw:onLoad,duringUpdate:onExit,duringDraw:onEnter")
 
-events = {}
 local callbackLoader = {}
 function callbackLoader:load(sceneId, passedDependencies)
 	local scene = loader:load(sceneId, passedDependencies)
@@ -109,11 +117,13 @@ function callbackLoader:load(sceneId, passedDependencies)
 end
 manager = SceneManager.new(callbackLoader)
 manager:push("parent", dependencies)
-manager:draw()
+manager:processPendingOperations()
 assert(#manager.stack == 1 and manager.stack[1].id == "parent")
-assert(table.concat(events, ",") == "parent:onLoad,parent:onEnter")
+expect("parent:onLoad,parent:onEnter")
+manager:draw()
+assert(#manager.stack == 1 and #events == 0, "draw must not process operations queued by callbacks")
 manager:update(0)
 assert(#manager.stack == 2 and manager.stack[2].id == "child")
-assert(table.concat(events, ",") == "parent:onLoad,parent:onEnter,child:onLoad,child:onEnter")
+expect("child:onLoad,parent:onExit,child:onEnter")
 
 print("scene manager tests passed")

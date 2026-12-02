@@ -1,74 +1,80 @@
+local Scene = require("engine.scene.scene")
 local SceneManager = require("engine.scene.sceneManager")
-local Level01 = require("game.scenes.levels.level01")
-local Pause = require("game.scenes.pause")
+local InputManager = require("engine.input.inputManager")
 
-local escapeDown = false
-local updates = 0
-local drawCalls = {}
-local font = { getHeight = function() return 36 end }
-love = {
-	keyboard = { isDown = function(key) assert(key == "escape" or key == "space"); return key == "escape" and escapeDown end },
-	graphics = {
-		newFont = function(size) assert(size == 36); return font end,
-		getDimensions = function() return 1280, 720 end,
-		push = function() end,
-		pop = function() end,
-		setColor = function() end,
-		rectangle = function() end,
-		setFont = function(selected) assert(selected == font) end,
-		printf = function(...) drawCalls = { ... } end,
-	},
-}
-
+local input = InputManager.new({ toggle = { keys = { "escape" } } })
+local trace = {}
+local updates = { base = 0, pause = 0 }
+local manager
 local loader = {}
-function loader:load(sceneId, dependencies)
-	local context = {
-		sceneManager = dependencies.manager,
-		resourceManager = {
-			get = function(_, _, resourceId) assert(resourceId == "pause_font"); return font end,
-			releaseAll = function() end,
-		},
-	}
-	if sceneId == "pause" then
-		return Pause.new(context)
-	end
-	assert(sceneId == "level")
-	local scene = Level01.new(context)
-	scene.player = 1
-	scene.world = {
-		getComponent = function(_, _, component)
-			if component == "RigidBody" then
-				return { body = { getLinearVelocity = function() return 0, 0 end, setLinearVelocity = function() end } }
+
+function loader:load(sceneId)
+	local scene = Scene.new()
+	if sceneId == "pause" then scene.drawBelow = true end
+	function scene:update()
+		updates[sceneId] = updates[sceneId] + 1
+		if input:isJustPressed("toggle") then
+			if sceneId == "base" then
+				manager:push("pause")
+				assert(#manager.stack == 1, "push during update must be deferred")
+			else
+				manager:pop()
+				assert(#manager.stack == 2, "pop during update must be deferred")
 			end
-			return { x = 0 }
-		end,
-		update = function() updates = updates + 1 end,
-	}
-	return setmetatable({ onLoad = function() end, draw = function() end }, { __index = scene })
+		end
+	end
+	function scene:draw()
+		table.insert(trace, sceneId)
+	end
+	return scene
 end
 
-local manager = SceneManager.new(loader)
-manager:push("level")
-manager:update(0)
-escapeDown = true
-manager:update(0)
+local function frame()
+	input:update()
+	manager:update(1 / 60)
+	input:reset()
+end
+
+local function expectDraw(expected)
+	trace = {}
+	manager:draw()
+	local actual = table.concat(trace, ",")
+	assert(actual == expected, "expected " .. expected .. ", got " .. actual)
+end
+
+manager = SceneManager.new(loader)
+manager:push("base")
+manager:processPendingOperations()
+expectDraw("base")
+
+input:keypressed("escape")
+frame()
 assert(#manager.stack == 2 and manager.stack[2].id == "pause")
-assert(updates == 1)
-manager:draw()
-assert(drawCalls[1] == "PAUSA" and drawCalls[2] == 0 and drawCalls[3] == 342 and drawCalls[4] == 1280 and drawCalls[5] == "center")
-manager:update(0)
-assert(#manager.stack == 2 and updates == 1)
-escapeDown = false
-manager:update(0)
-escapeDown = true
-manager:update(0)
-assert(#manager.stack == 1 and manager.stack[1].id == "level" and updates == 1)
-manager:update(0)
-assert(#manager.stack == 1 and updates == 2)
-escapeDown = false
-manager:update(0)
-escapeDown = true
-manager:update(0)
+assert(updates.base == 1 and updates.pause == 0)
+expectDraw("base,pause")
+
+input:keypressed("escape")
+frame()
+assert(#manager.stack == 2 and updates.base == 1 and updates.pause == 1,
+	"a held key must not resume or update the covered scene")
+input:keyreleased("escape")
+frame()
+assert(#manager.stack == 2 and updates.base == 1 and updates.pause == 2)
+
+input:keypressed("escape")
+frame()
+assert(#manager.stack == 1 and manager.stack[1].id == "base")
+assert(updates.base == 1 and updates.pause == 3, "resuming must not update the base in the same frame")
+expectDraw("base")
+frame()
+assert(updates.base == 2 and #manager.stack == 1, "the base must resume without reusing the held key")
+
+input:keyreleased("escape")
+frame()
+input:keypressed("escape")
+frame()
 assert(#manager.stack == 2 and manager.stack[2].id == "pause")
+assert(updates.base == 4 and updates.pause == 3)
+expectDraw("base,pause")
 
 print("scene pause tests passed")

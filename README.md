@@ -37,6 +37,10 @@ Demo controls: the left and right arrows (or the d-pad and left stick) move, **S
 
 To use the engine in another LÖVE project, copy the complete `engine/` directory, including `engine/lib/`, into the game source directory next to its `main.lua`. The [Your First Project](docs/getting-started/first-project.md) guide shows a complete setup and scene. In an existing project, `astra2d engine:update [ruta]` replaces `engine/` with the latest release (`--ref` requests a specific tag). See the [CLI guide](docs/getting-started/cli.md#update-the-engine) for the fallback behavior and replacement warnings.
 
+## Tests
+
+Run `sh tests/run-all.sh` from the repository root to test the engine (LuaJIT and four LÖVE integrations) and the CLI. This requires LuaJIT, LÖVE 11.5, `timeout` or `gtimeout`, Node.js 20+, npm, and installed CLI dependencies (`cd cli && npm ci`). It does not run demo/game smoke tests. To run only engine tests, use `sh tests/run.sh` or `sh tests/run.sh --love` to include integrations. See [tests/README.md](tests/README.md) for environment overrides and headless options.
+
 ## Documentation
 
 The full documentation is published on [GitHub Pages](https://damet24.github.io/Astra2D/); it is also available in [Spanish](https://damet24.github.io/Astra2D/es/). The site sources live in `docs/`.

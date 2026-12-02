@@ -5,6 +5,7 @@ package.loaded["engine.lib.shove.shove"] = {
 	setResolution = function() end,
 }
 love = {
+	graphics = { setBackgroundColor = function() end },
 	window = {
 		setMode = function(width, height, flags)
 			table.insert(calls, { width = width, height = height, flags = flags })
