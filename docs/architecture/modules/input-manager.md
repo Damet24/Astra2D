@@ -60,7 +60,7 @@ Queries return `false` for unknown actions and for actions without a matching se
 
 `Engine:load()` installs the LÖVE callbacks and forwards keyboard, mouse, gamepad, and joystick events. Each loaded frame runs:
 
-1. `EventManager:dispatch()` delivers queued events, including gamepad connections from the previous event batch.
+1. Global timers advance, then `EventManager:dispatch()` delivers queued events, including gamepad connections from the previous event batch.
 2. `InputManager:update()` recomputes axis edges.
 3. Scenes and systems update and read the current input state.
 4. `AudioManager:update(dt)` runs.

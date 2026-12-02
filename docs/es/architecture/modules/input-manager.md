@@ -60,7 +60,7 @@ Las consultas devuelven `false` para acciones desconocidas y para acciones sin u
 
 `Engine:load()` instala los callbacks de LÖVE y reenvía eventos de teclado, ratón, mando y joystick. En cada frame cargado:
 
-1. `EventManager:dispatch()` entrega los eventos encolados, incluidas las conexiones de mando del lote anterior.
+1. Avanzan los temporizadores globales y después `EventManager:dispatch()` entrega los eventos encolados, incluidas las conexiones de mando del lote anterior.
 2. `InputManager:update()` recalcula los flancos de los ejes.
 3. Las escenas y los sistemas se actualizan y leen el estado de entrada actual.
 4. Se ejecuta `AudioManager:update(dt)`.

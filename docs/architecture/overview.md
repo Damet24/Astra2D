@@ -47,7 +47,7 @@ cameras, and rendering components as needed.
 
 Shared services reachable from a scene through its GameContext:
   GameContext ──▶ resourceManager · audioManager · sceneManager
-                  inputManager · viewport
+                  inputManager · events · timers · counters · viewport
   ResourceManager ── shared by ──▶ AudioManager and Scenes (consumers)
 ```
 
@@ -68,18 +68,18 @@ Astra 2D does not replace LÖVE's main loop. `main.lua` forwards the lifecycle c
 | LÖVE callback | Engine method | What happens |
 | --- | --- | --- |
 | `love.load` | `Engine:load()` | Applies window settings and the background color, creates the viewport, pushes `initialScene`, processes the pending transition, and installs the input callbacks. |
-| `love.update(dt)` | `Engine:update(dt)` | Dispatches events, updates gamepad axis edges, updates the scene stack, then audio, then clears transient input state and mouse delta. |
+| `love.update(dt)` | `Engine:update(dt)` | Advances global timers, dispatches global events, updates gamepad axis edges, updates the scene stack, then audio, then clears transient input state and mouse delta. |
 | `love.draw` | `Engine:draw()` | Draws the scene stack inside the virtual-resolution viewport. |
-| `love.quit` | `Engine:quit()` | Destroys the scene stack, stops audio, and releases all resources. |
+| `love.quit` | `Engine:quit()` | Destroys the scene stack, stops audio, releases all resources, and clears global timers, counters, and events. |
 
 During `Engine:load()`, the engine also installs its own handlers for `keypressed`, `keyreleased`, `mousepressed`, `mousereleased`, `mousemoved`, `gamepadpressed`, `gamepadreleased`, `gamepadaxis`, `joystickadded`, and `joystickremoved`. Games do not forward those events; each handler calls the matching engine method, which updates the `InputManager`.
 
 The order inside `Engine:update` is significant:
 
-1. `EventManager:dispatch()` delivers queued events, including gamepad connections.
+1. Global timers advance with `dt`, then `EventManager:dispatch()` delivers queued global events, including gamepad connections.
 2. `InputManager:update()` recomputes gamepad axis states and their press/release edges.
 3. `SceneManager:update(dt)` updates the active scenes and, at the end,
-   processes the transitions requested during the frame.
+   processes the transitions requested during the frame. For each selected `Scene.new()` scene it advances scene timers, calls `scene:update(dt)`, then dispatches scene events.
 4. `AudioManager:update(dt)` releases sounds that finished playing.
 5. `InputManager:reset()` clears the "just pressed" and "just released" state
    and the mouse delta after the scenes have read them.
@@ -91,10 +91,12 @@ On shutdown, `Engine:quit()` queues a scene stack clear and processes pending
 scene operations. Operations already in the queue run before the clear. The
 clear calls `onExit` only on the top scene, then calls `onDestroy` on every
 scene from top to bottom. Afterward, the engine shuts down audio and releases
-any remaining resources.
+any remaining resources, then clears global timers, counters and events. After each `onDestroy` returns, SceneManager clears that `Scene.new()` scene's services.
 
 These phases are not protected against errors: if one fails, later phases are
 not guaranteed to run.
+
+Scene, engine, and world event queues are independent. An unselected scene retains its services but does not advance timers or dispatch events; global timers continue. See [timers](/api/timers), [counters](/api/counters), and [events](/api/events).
 
 ## Module guides
 

@@ -4,7 +4,9 @@ Module: `require("engine.scene.scene")`. Base scene interface with no automatic 
 
 ## Construction and fields
 
-`Scene.new()` takes no arguments and returns a scene with `updateBelow = false` and `drawBelow = false`. It does not store a context. Scene modules loaded by [SceneLoader](scene-loader.md) must instead expose `new(context)` and may store the shared context themselves.
+`Scene.new()` takes no arguments and returns a scene with `updateBelow = false` and `drawBelow = false`. It also creates independent `events`, `timers`, and `counters` services; both managers use the scene's event queue. It does not store a context. Scene modules loaded by [SceneLoader](scene-loader.md) must instead expose `new(context)` and may store the shared context themselves.
+
+For scenes constructed with `Scene.new()`, SceneManager advances [timers](timers.md) before `update`, dispatches [events](events.md) after it, and clears timers, [counters](counters.md), and events after `onDestroy` returns. A covered scene not selected for update keeps its services but neither advances timers nor dispatches events; its counters change only when explicitly modified. Other scene tables do not receive these services automatically. Global `context.events` and `world.events` are separate queues.
 
 Each truthy flag lets [SceneManager](scene-manager.md) continue down the stack for the respective update or draw pass; selected scenes run bottom to top. Flags are independent.
 

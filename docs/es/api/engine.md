@@ -17,7 +17,7 @@ Módulo: `require("engine.engine")`. Compone los servicios compartidos y conecta
 | `rendering` | Tabla con valor por defecto `{}`: `width = 1280`, `height = 720` (enteros positivos finitos), `pixelPerfect = false` (booleano), `backgroundColor = {0, 0, 0, 1}` (números RGB/RGBA contiguos en `[0, 1]`; RGB recibe alfa 1). Pixel-perfect selecciona el ajuste `pixel` de Shove; si no, `aspect`. |
 | `audio` | Tabla con valor por defecto `{}`; `masterVolume`, `musicVolume`, `sfxVolume` valen `1.0` por defecto. No se validan tipos ni rangos. |
 
-Construye ResourceManager, AudioManager, GameContext, EventManager, SceneLoader, SceneManager e InputManager. El contexto recibe los gestores de escenas, eventos y entrada durante la construcción y el viewport de Shove durante `load`. La carga y el dibujo requieren LÖVE y Shove.
+Construye ResourceManager, AudioManager, GameContext, EventManager, TimerManager, CounterManager, SceneLoader, SceneManager e InputManager. El contexto recibe los gestores de escenas, eventos, temporizadores, contadores y entrada durante la construcción y el viewport de Shove durante `load`. Los [temporizadores](timers.md) y [contadores](counters.md) compartidos utilizan `context.events`. La carga y el dibujo requieren LÖVE y Shove.
 
 ## Métodos
 
@@ -27,10 +27,10 @@ Salvo indicación contraria, los métodos **no devuelven valores**; se propagan 
 | --- | --- |
 | `Engine.new(config)` | Devuelve un motor sin cargar escenas. Una configuración o mapas de entrada inválidos provocan aserciones. |
 | `engine:load()` | Exige que no esté cargado ni cerrado; configura opcionalmente la ventana (exige éxito), el fondo y el viewport, encola la escena inicial, procesa un lote, marca el motor como cargado e instala los callbacks de entrada de LÖVE. |
-| `engine:update(dt)` | `dt`: segundos transcurridos. Si está cargado y abierto, despacha los eventos encolados, recalcula los flancos de los ejes del mando, actualiza escenas y su lote pendiente, actualiza audio y después borra los flancos de entrada y el delta del ratón; en caso contrario no hace nada. |
+| `engine:update(dt)` | `dt`: segundos transcurridos. Si está cargado y abierto, avanza los temporizadores globales con `dt`, despacha los eventos globales encolados, recalcula los flancos de los ejes del mando, actualiza escenas y su lote pendiente, actualiza audio y después borra los flancos de entrada y el delta del ratón; en caso contrario no hace nada. |
 | `engine:draw()` | Si está activo, dibuja escenas entre `beginDraw` y `endDraw` del viewport; si no, no hace nada. |
 | `engine:keypressed(key)`, `engine:keyreleased(key)`, `engine:mousepressed(...)`, `engine:mousereleased(...)`, `engine:mousemoved(...)`, `engine:gamepadpressed(...)`, `engine:gamepadreleased(...)`, `engine:gamepadaxis(...)`, `engine:joystickadded(...)`, `engine:joystickremoved(...)` | Reenvían el evento de entrada de LÖVE al gestor de entrada, incluso antes de cargar o después de cerrar. |
-| `engine:quit()` | Si no está cerrado, encola la limpieza, procesa un lote, cierra audio, fuerza la liberación de recursos restantes y marca el motor como cerrado. Las llamadas posteriores a una ejecución exitosa no hacen nada. |
+| `engine:quit()` | Si no está cerrado, encola la limpieza, procesa un lote, cierra audio, fuerza la liberación de recursos restantes, limpia temporizadores, contadores y eventos globales y marca el motor como cerrado. Las llamadas posteriores a una ejecución exitosa no hacen nada. |
 
 `load` y `quit` no son transaccionales. Las transiciones previamente encoladas se ejecutan antes de la limpieza de `quit`; los callbacks pueden encolar otro lote que `quit` no procesa. Los errores pueden interrumpir la limpieza e impedir marcar el motor como cerrado. Consulta [SceneManager](scene-manager.md).
 

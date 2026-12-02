@@ -4,7 +4,7 @@
 
 ## Responsabilidades y relaciones
 
-`Engine.new(config)` normaliza y valida la configuración y luego construye [ResourceManager](resource-manager.md), [AudioManager](audio-manager.md), [GameContext](game-context.md), [EventManager](/es/api/events), [SceneLoader](scene-loader.md), [SceneManager](scene-manager.md) e [InputManager](input-manager.md). El gestor de audio comparte el gestor de recursos. El contexto se crea antes del gestor de escenas, se entrega al loader y se completa con los gestores de escenas, eventos y entrada. `load` añade el viewport de Shove a ese mismo contexto antes de cargar la escena inicial; consulta [renderizado](rendering.md). Las escenas reciben el contexto, no el motor.
+`Engine.new(config)` normaliza y valida la configuración y luego construye [ResourceManager](resource-manager.md), [AudioManager](audio-manager.md), [GameContext](game-context.md), [EventManager](/es/api/events), [TimerManager](/es/api/timers), [CounterManager](/es/api/counters), [SceneLoader](scene-loader.md), [SceneManager](scene-manager.md) e [InputManager](input-manager.md). El gestor de audio comparte el gestor de recursos. El contexto se crea antes del gestor de escenas, se entrega al loader y se completa con los gestores de escenas, eventos, temporizadores, contadores y entrada. Los temporizadores y contadores comparten el gestor de eventos del contexto. `load` añade el viewport de Shove a ese mismo contexto antes de cargar la escena inicial; consulta [renderizado](rendering.md). Las escenas reciben el contexto, no el motor.
 
 ## Configuración
 
@@ -33,10 +33,10 @@
 | --- | --- |
 | `Engine.new(config)` | Crea los servicios y devuelve un motor; no carga una escena. |
 | `engine:load()` | Configura opcionalmente la ventana, establece el fondo, configura el viewport, encola `initialScene`, procesa un lote pendiente e instala los callbacks de entrada de LÖVE. Rechaza un motor ya cargado o cerrado. |
-| `engine:update(dt)` | Despacha los eventos encolados, recalcula los flancos de los ejes del mando, actualiza escenas y procesa sus transiciones pendientes, actualiza audio y finalmente limpia los indicadores transitorios de entrada y el delta del ratón. No hace nada antes de cargar o después de cerrar. |
+| `engine:update(dt)` | Avanza los temporizadores globales, despacha los eventos globales encolados, recalcula los flancos de los ejes del mando, actualiza escenas y procesa sus transiciones pendientes, actualiza audio y finalmente limpia los indicadores transitorios de entrada y el delta del ratón. No hace nada antes de cargar o después de cerrar. |
 | `engine:draw()` | Envuelve el dibujo de escenas con `beginDraw`/`endDraw` del viewport. No hace nada antes de cargar o después de cerrar. |
 | `engine:keypressed(key)`, `engine:keyreleased(key)`, `engine:mousepressed(...)`, `engine:mousereleased(...)`, `engine:mousemoved(...)`, `engine:gamepadpressed(...)`, `engine:gamepadreleased(...)`, `engine:gamepadaxis(...)`, `engine:joystickadded(...)`, `engine:joystickremoved(...)` | Reenvían el evento de entrada de LÖVE a `InputManager`; estos métodos no comprueban si el motor está cargado o cerrado. |
-| `engine:quit()` | Encola `clear`, procesa un lote pendiente, apaga audio, libera los recursos restantes y marca el motor como cerrado. Una llamada posterior tras un cierre exitoso no hace nada. |
+| `engine:quit()` | Encola `clear`, procesa un lote pendiente, apaga audio, libera los recursos restantes, limpia temporizadores, contadores y eventos globales y marca el motor como cerrado. Una llamada posterior tras un cierre exitoso no hace nada. |
 
 La entrada se limpia después de actualizar todas las escenas seleccionadas, que pueden consultar `isJustPressed` e `isJustReleased` durante esa actualización. Los ejes del mando se convierten en flancos antes de actualizar las escenas. Al cerrar, las operaciones ya encoladas se ejecutan **antes** del vaciado. Este llama a `onExit` solo en la escena superior y después a `onDestroy` en todas, de arriba hacia abajo. Las operaciones encoladas por callbacks del ciclo de vida durante el procesamiento permanecen en el siguiente lote; `quit` no lo vacía. Las fases no están protegidas contra errores: un fallo puede impedir la limpieza posterior y dejar el motor sin marcar como cerrado. Consulta el orden preciso en [SceneManager](scene-manager.md).
 

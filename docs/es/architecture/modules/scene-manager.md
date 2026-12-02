@@ -31,11 +31,15 @@ Para `push`, `replace` y `clearAndPush`, el gestor combina superficialmente `{ m
 | `clear` | Separar toda la pila; `onExit` de la antigua superior si existe; `onDestroy` de cada escena antigua de arriba hacia abajo. |
 | `clearAndPush` | Construir escena nueva; `onLoad` de la nueva; `onExit` de **todas** las escenas antiguas de arriba hacia abajo; `onDestroy` de todas ellas de arriba hacia abajo; reemplazar la pila; `onEnter` de la nueva. |
 
+Después de que retorne cada `onDestroy`, el gestor limpia los temporizadores, contadores y eventos de esa escena `Scene.new()`. Otras tablas de escena no reciben este ciclo automático de servicios. Si `onDestroy` falla, la limpieza no está garantizada. Consulta [temporizadores](/es/api/timers) y [contadores](/es/api/counters).
+
 `clearAndPush` se diferencia de `clear`: incluso las escenas cubiertas reciben `onExit` de nuevo. `onLoad` se llama una vez por cada instancia construida normalmente; `onEnter`/`onExit` acompañan las transiciones de pila y `onDestroy` descarta la instancia. Los callbacks y la carga no están protegidos ni se revierten: un error puede interrumpir el lote, perder sus operaciones no procesadas, dejar la pila parcialmente modificada e impedir la limpieza posterior del motor.
 
 ## Política de actualización y dibujo
 
 Para cada pasada el gestor empieza arriba y baja mientras `updateBelow` o `drawBelow`, respectivamente, de la escena actual sea verdadero en Lua. Después recorre el intervalo seleccionado de abajo hacia arriba. La [Scene](scene.md) base fija ambos flags a `false` en `Scene.new()`; actualización y dibujo son independientes. Una superposición con `drawBelow = true` y `updateBelow = false` muestra la escena inferior sin actualizarla. Una escena más profunda solo se incluye si todas las escenas que tiene encima lo permiten en esa pasada.
+
+Para cada escena seleccionada creada con `Scene.new()`, el gestor avanza sus temporizadores, ejecuta `update(dt)` y después despacha su cola de eventos antes de procesar transiciones. Una escena no seleccionada conserva sus servicios, pero no avanza temporizadores ni despacha eventos; los contadores aún pueden modificarse explícitamente. Los temporizadores globales continúan de forma independiente.
 
 ## Ejemplo: superposición de pausa
 

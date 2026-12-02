@@ -6,6 +6,7 @@ Referencia técnica de las interfaces públicas de Astra 2D. Cada página indica
 
 - [Engine](./engine) y [GameContext](./game-context)
 - [Scene](./scene), [SceneManager](./scene-manager) y [SceneLoader](./scene-loader)
+- [Temporizadores](./timers) y [contadores](./counters) del motor y de escena
 - [ResourceManager](./resource-manager), [utilidades de recursos](./resources-utils), [InputManager](./input-manager) y [AudioManager](./audio-manager)
 
 ## Mundo y renderizado

@@ -49,7 +49,7 @@ Unknown actions return `false`. An action may mix devices; the queries OR every 
 
 Axes count as active at or beyond `0.5` in absolute value, and the `-1`/`1` direction selects the negative or positive half. An axis binding cannot report state until `update()` has seen an axis value. `reset()` does not clear held bindings and focus loss does not reset them automatically.
 
-`Engine:update(dt)` dispatches events, calls `input:update()`, updates scenes and audio, then calls `input:reset()`. Read transient actions during the scene or system update, before that final reset. The engine installs the LÖVE callbacks during `load`, so games do not forward them.
+`Engine:update(dt)` advances global timers, dispatches global events, calls `input:update()`, updates scenes and audio, then calls `input:reset()`. Read transient actions during the scene or system update, before that final reset. The engine installs the LÖVE callbacks during `load`, so games do not forward them.
 
 ## Example
 

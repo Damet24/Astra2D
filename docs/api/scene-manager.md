@@ -20,7 +20,7 @@ Every instance method below returns **no values**. `push`, `pop`, `replace`, `cl
 | `manager:clear()` | Enqueue removal of all scenes. |
 | `manager:clearAndPush(sceneId, dependencies)` | Enqueue replacement of the entire stack. |
 | `manager:processPendingOperations()` | Detach and process one batch in insertion order. Operations queued during callbacks wait for another call. |
-| `manager:update(dt)` | Update selected scenes bottom to top using elapsed seconds `dt`, then process one batch. |
+| `manager:update(dt)` | Update selected scenes bottom to top using elapsed seconds `dt`; for each `Scene.new()` scene, update timers first and dispatch scene events after `scene:update(dt)`, then process one batch. |
 | `manager:draw()` | Draw selected scenes bottom to top; does not process the queue. |
 | `manager:applyPush(sceneId, dependencies)` | Immediately load and push; passes `dependencies` directly to the loader. |
 | `manager:applyPop()` | Immediately pop, or no-op if empty. |
@@ -40,9 +40,11 @@ The `apply*` methods are exposed implementation operations; unlike queued reques
 | Clear | Detach stack, top `onExit` if present, all `onDestroy` top to bottom. |
 | Clear and push | Construct new, new `onLoad`, every old `onExit` top to bottom, every old `onDestroy` top to bottom, replace stack, new `onEnter`. |
 
+After each `onDestroy` returns, the manager clears that `Scene.new()` scene's timers, counters and events. If the callback errors, cleanup is not guaranteed. Scenes not built with `Scene.new()` have no automatic scene service lifecycle. See [timers](timers.md) and [counters](counters.md).
+
 Clear-and-push exits covered scenes again, unlike clear. Load and quit explicitly process one batch; draw never does. Errors are not rolled back: a failed batch can lose its remaining operations, leave a partially changed stack and prevent subsequent cleanup.
 
-For update/draw, walk down from the top while each scene's respective `updateBelow`/`drawBelow` is truthy, then visit the selected range bottom to top. The flags are independent and default to false in `Scene.new()`.
+For update/draw, walk down from the top while each scene's respective `updateBelow`/`drawBelow` is truthy, then visit the selected range bottom to top. The flags are independent and default to false in `Scene.new()`. Unselected scenes retain their services but do not advance timers or dispatch scene events; their counters can still be changed explicitly. Global timers continue independently.
 
 ## Example
 

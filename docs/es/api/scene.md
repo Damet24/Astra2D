@@ -4,7 +4,9 @@ Módulo: `require("engine.scene.scene")`. Interfaz base de escena sin gestión a
 
 ## Construcción y campos
 
-`Scene.new()` no recibe argumentos y devuelve una escena con `updateBelow = false` y `drawBelow = false`. No guarda un contexto. Los módulos de escena cargados por [SceneLoader](scene-loader.md) deben, en cambio, exponer `new(context)` y pueden guardar el contexto compartido.
+`Scene.new()` no recibe argumentos y devuelve una escena con `updateBelow = false` y `drawBelow = false`. También crea servicios independientes `events`, `timers` y `counters`; ambos gestores usan la cola de eventos de la escena. No guarda un contexto. Los módulos de escena cargados por [SceneLoader](scene-loader.md) deben, en cambio, exponer `new(context)` y pueden guardar el contexto compartido.
+
+Para escenas construidas con `Scene.new()`, SceneManager avanza los [temporizadores](timers.md) antes de `update`, despacha los [eventos](events.md) después y limpia temporizadores, [contadores](counters.md) y eventos después de que retorne `onDestroy`. Una escena cubierta no seleccionada para update conserva sus servicios, pero no avanza temporizadores ni despacha eventos; sus contadores solo cambian mediante llamadas explícitas. Otras tablas de escena no reciben automáticamente estos servicios. `context.events` global y `world.events` son colas independientes.
 
 Cada opción verdadera permite a [SceneManager](scene-manager.md) continuar bajando por la pila para la pasada correspondiente de update o draw; las escenas seleccionadas se ejecutan de abajo arriba. Las opciones son independientes.
 

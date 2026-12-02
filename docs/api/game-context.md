@@ -13,9 +13,11 @@ Module: `require("engine.core.gameContext")`. A mutable service container shared
 | `sceneManager` | Optional at construction; [Engine](engine.md) assigns it after creating the loader and manager. |
 | `inputManager` | Assigned by `Engine.new`, not by this constructor. |
 | `events` | Assigned by `Engine.new`; shared [EventManager](events.md). |
+| `timers` | Assigned by `Engine.new`; shared [TimerManager](timers.md) using `events`. |
+| `counters` | Assigned by `Engine.new`; shared [CounterManager](counters.md) using `events`. |
 | `viewport` | Assigned by `Engine:load()` before the initial scene is constructed. |
 
-The built-in [SceneLoader](scene-loader.md) passes the same context reference to each scene constructor. Manually created contexts do not acquire input, events, or viewport automatically, even if those keys were supplied in `services`. The container neither updates nor releases services.
+The built-in [SceneLoader](scene-loader.md) passes the same context reference to each scene constructor. Manually created contexts do not acquire input, events, timers, counters, or viewport automatically, even if those keys were supplied in `services`. The container neither updates nor releases services.
 
 ## Example
 

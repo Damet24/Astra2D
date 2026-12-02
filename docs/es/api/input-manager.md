@@ -49,7 +49,7 @@ Las acciones desconocidas devuelven `false`. Una acción puede mezclar dispositi
 
 Los ejes cuentan como activos a partir de `0.5` en valor absoluto, y la dirección `-1`/`1` selecciona la mitad negativa o positiva. Una asignación por eje no puede informar de su estado hasta que `update()` haya visto un valor del eje. `reset()` no borra las asignaciones mantenidas y la pérdida de foco no las restablece automáticamente.
 
-`Engine:update(dt)` despacha los eventos, llama a `input:update()`, actualiza escenas y audio y después llama a `input:reset()`. Lee las acciones transitorias durante la actualización de la escena o del sistema, antes de ese reset final. El motor instala los callbacks de LÖVE durante `load`, así que los juegos no tienen que reenviarlos.
+`Engine:update(dt)` avanza los temporizadores globales, despacha los eventos globales, llama a `input:update()`, actualiza escenas y audio y después llama a `input:reset()`. Lee las acciones transitorias durante la actualización de la escena o del sistema, antes de ese reset final. El motor instala los callbacks de LÖVE durante `load`, así que los juegos no tienen que reenviarlos.
 
 ## Ejemplo
 

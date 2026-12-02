@@ -31,11 +31,15 @@ For `push`, `replace`, and `clearAndPush`, the manager shallow-merges `{ manager
 | `clear` | Detach the entire stack; old top `onExit` if any; `onDestroy` for every old scene from top to bottom. |
 | `clearAndPush` | Construct new scene; new `onLoad`; `onExit` for **every** old scene top to bottom; `onDestroy` for every old scene top to bottom; replace stack; new `onEnter`. |
 
+After each `onDestroy` returns, the manager clears that `Scene.new()` scene's timers, counters and events. Other scene tables do not receive this automatic service lifecycle. If `onDestroy` errors, cleanup is not guaranteed. See [timers](/api/timers) and [counters](/api/counters).
+
 The `clearAndPush` behavior differs from `clear`: even covered scenes receive `onExit` again. `onLoad` is called once for each normally constructed instance; `onEnter`/`onExit` accompany stack transitions and `onDestroy` discards it. Callbacks and loading are not protected or rolled back: an error can interrupt the batch, lose its unprocessed operations, leave a partially changed stack, and prevent later engine cleanup.
 
 ## Update and draw policy
 
 For each pass the manager starts at the top and walks downward while the current scene's `updateBelow` or `drawBelow`, respectively, is truthy. It then visits the selected range from bottom to top. The base [Scene](scene.md) sets both flags to `false` in `Scene.new()`; update and draw are independent. An overlay with `drawBelow = true` and `updateBelow = false` shows the scene beneath without updating it. A deeper scene is included only if every scene above it in that pass allows it.
+
+For each selected `Scene.new()` scene, the manager advances its timers, runs its `update(dt)`, then dispatches its event queue before processing transitions. An unselected scene retains its services but neither advances timers nor dispatches events; counters can still be changed explicitly. Global timers continue independently.
 
 ## Example: pause overlay
 

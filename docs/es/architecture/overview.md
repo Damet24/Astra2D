@@ -49,7 +49,7 @@ y componentes de renderizado según sus necesidades.
 
 Servicios compartidos accesibles desde una escena mediante su GameContext:
   GameContext ──▶ resourceManager · audioManager · sceneManager
-                  inputManager · viewport
+                  inputManager · events · timers · counters · viewport
   ResourceManager ── compartido por ──▶ AudioManager y Escenas (consumidores)
 ```
 
@@ -70,18 +70,18 @@ Astra 2D no reemplaza el bucle principal de LÖVE. `main.lua` reenvía los callb
 | Callback de LÖVE | Método del motor | Qué ocurre |
 | --- | --- | --- |
 | `love.load` | `Engine:load()` | Aplica la configuración de la ventana y el color de fondo, crea el viewport, apila `initialScene`, procesa la transición pendiente e instala los callbacks de entrada. |
-| `love.update(dt)` | `Engine:update(dt)` | Despacha eventos, actualiza los flancos de los ejes del mando, actualiza la pila de escenas, luego el audio y por último limpia el estado transitorio de entrada y el delta del ratón. |
+| `love.update(dt)` | `Engine:update(dt)` | Avanza temporizadores globales, despacha eventos globales, actualiza los flancos de los ejes del mando, actualiza la pila de escenas, luego el audio y por último limpia el estado transitorio de entrada y el delta del ratón. |
 | `love.draw` | `Engine:draw()` | Dibuja la pila de escenas dentro del viewport de resolución virtual. |
-| `love.quit` | `Engine:quit()` | Destruye la pila de escenas, detiene el audio y libera todos los recursos. |
+| `love.quit` | `Engine:quit()` | Destruye la pila de escenas, detiene el audio, libera todos los recursos y limpia temporizadores, contadores y eventos globales. |
 
 Durante `Engine:load()`, el motor también instala sus propios manejadores para `keypressed`, `keyreleased`, `mousepressed`, `mousereleased`, `mousemoved`, `gamepadpressed`, `gamepadreleased`, `gamepadaxis`, `joystickadded` y `joystickremoved`. Los juegos no reenvían esos eventos; cada manejador llama al método correspondiente del motor, que actualiza el `InputManager`.
 
 El orden dentro de `Engine:update` es importante:
 
-1. `EventManager:dispatch()` entrega los eventos encolados, incluidas las conexiones de mando.
+1. Los temporizadores globales avanzan con `dt` y después `EventManager:dispatch()` entrega los eventos globales encolados, incluidas las conexiones de mando.
 2. `InputManager:update()` recalcula el estado de los ejes del mando y sus flancos de pulsación y liberación.
 3. `SceneManager:update(dt)` actualiza las escenas activas y, al final, procesa
-   las transiciones solicitadas durante el frame.
+   las transiciones solicitadas durante el frame. Para cada escena seleccionada creada con `Scene.new()` avanza sus temporizadores, llama a `scene:update(dt)` y después despacha sus eventos.
 4. `AudioManager:update(dt)` libera los sonidos que terminaron de reproducirse.
 5. `InputManager:reset()` limpia el estado de "recién pulsado" y "recién
    soltado" y el delta del ratón después de que las escenas los hayan leído.
@@ -100,6 +100,8 @@ motor apaga el audio y libera los recursos restantes.
 
 Estas fases no están protegidas contra errores: si una falla, no se garantiza
 que se ejecuten las fases posteriores.
+
+Las colas de eventos de escena, motor y mundo son independientes. Una escena no seleccionada conserva sus servicios pero no avanza temporizadores ni despacha eventos; los temporizadores globales continúan. Tras retornar cada `onDestroy`, SceneManager limpia los servicios de esa escena `Scene.new()`; al cerrar, Engine limpia temporizadores, contadores y eventos globales. Consulta [temporizadores](/es/api/timers), [contadores](/es/api/counters) y [eventos](/es/api/events).
 
 ## Guías de módulos
 

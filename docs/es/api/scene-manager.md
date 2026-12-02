@@ -20,7 +20,7 @@ Todos los métodos de instancia siguientes **no devuelven valores**. `push`, `po
 | `manager:clear()` | Encola la eliminación de todas las escenas. |
 | `manager:clearAndPush(sceneId, dependencies)` | Encola el reemplazo de toda la pila. |
 | `manager:processPendingOperations()` | Separa y procesa un lote en orden de inserción. Las operaciones encoladas durante los callbacks esperan otra llamada. |
-| `manager:update(dt)` | Actualiza las escenas seleccionadas de abajo arriba con los segundos transcurridos `dt`, y procesa un lote. |
+| `manager:update(dt)` | Actualiza las escenas seleccionadas de abajo arriba con los segundos transcurridos `dt`; en cada escena `Scene.new()` avanza primero los temporizadores y despacha eventos de escena tras `scene:update(dt)`, y luego procesa un lote. |
 | `manager:draw()` | Dibuja las escenas seleccionadas de abajo arriba; no procesa la cola. |
 | `manager:applyPush(sceneId, dependencies)` | Carga y apila inmediatamente; pasa `dependencies` directamente al cargador. |
 | `manager:applyPop()` | Extrae inmediatamente, o no hace nada si la pila está vacía. |
@@ -40,9 +40,11 @@ Los métodos `apply*` son operaciones de implementación expuestas; a diferencia
 | Clear | Separar pila, `onExit` de la cima si existe, todos los `onDestroy` de arriba abajo. |
 | Clear and push | Construir nueva, `onLoad` de la nueva, todos los `onExit` anteriores de arriba abajo, todos los `onDestroy` anteriores de arriba abajo, reemplazar pila, `onEnter` de la nueva. |
 
+Después de que retorne cada `onDestroy`, el gestor limpia los temporizadores, contadores y eventos de esa escena `Scene.new()`. Si el callback falla, la limpieza no está garantizada. Las escenas que no usan `Scene.new()` no tienen ciclo automático de servicios de escena. Consulta [temporizadores](timers.md) y [contadores](counters.md).
+
 Clear-and-push vuelve a llamar a `onExit` en escenas cubiertas, a diferencia de clear. Load y quit procesan explícitamente un lote; draw nunca lo hace. Los errores no se revierten: un lote fallido puede perder sus operaciones restantes, dejar la pila parcialmente modificada e impedir la limpieza posterior.
 
-En update/draw se desciende desde la cima mientras cada escena tenga `updateBelow`/`drawBelow`, respectivamente, verdadero; después se recorre el intervalo seleccionado de abajo arriba. Las opciones son independientes y valen false por defecto en `Scene.new()`.
+En update/draw se desciende desde la cima mientras cada escena tenga `updateBelow`/`drawBelow`, respectivamente, verdadero; después se recorre el intervalo seleccionado de abajo arriba. Las opciones son independientes y valen false por defecto en `Scene.new()`. Las escenas no seleccionadas conservan sus servicios, pero no avanzan temporizadores ni despachan eventos de escena; sus contadores aún pueden modificarse explícitamente. Los temporizadores globales continúan de forma independiente.
 
 ## Ejemplo
 

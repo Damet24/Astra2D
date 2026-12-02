@@ -4,7 +4,7 @@
 
 ## Construction and public hooks
 
-- `Scene.new()` returns an instance with `updateBelow = false` and `drawBelow = false`. It does not store the context or allocate other services.
+- `Scene.new()` returns an instance with `updateBelow = false` and `drawBelow = false`. It creates independent `events`, `timers`, and `counters` services, with both managers using the scene's event queue; it does not store the context.
 - Override `onLoad()`, `onEnter()`, `onExit()`, and `onDestroy()` for lifecycle work; the base implementations do nothing.
 - Override `update(dt)` and `draw()` for per-frame behavior; the base implementations do nothing. `dt` is the elapsed frame time in seconds supplied by LÖVE.
 - The loader calls a scene module's `new(context)`. A subclass must store `context` itself if needed. The context provides shared services such as `sceneManager`, `resourceManager`, `audioManager`, `inputManager`, and, after engine loading, `viewport`.
@@ -55,4 +55,6 @@ For nonempty stacks, callback order is:
 
 An empty `pop` is a no-op. `onEnter` and `onExit` may run again as a scene is covered or revealed; notably, `clearAndPush` calls `onExit` even for already covered scenes. Callbacks are not protected transactions: an error can interrupt the sequence and cleanup. A scene that acquires resources should release them in `onDestroy`, e.g. `context.resourceManager:releaseAll(self)`; no automatic world, camera, or resource cleanup is supplied by the base class.
 
-During an engine frame, the engine dispatches queued events, resolves gamepad axis edges, updates the scene manager, updates audio, and finally clears input's transient state and mouse delta. Drawing occurs inside the engine's logical-resolution viewport. See [World](world.md), [Camera manager](camera-manager.md), and [Rendering](rendering.md) for optional scene-owned building blocks.
+For scenes built with `Scene.new()`, SceneManager updates [timers](/api/timers) before `scene:update(dt)` and dispatches scene events after it. Covered scenes not selected for update retain their services but do not advance timers or dispatch events; their [counters](/api/counters) change only explicitly. After `onDestroy` returns, the manager clears all three scene services. Other scene tables do not receive this automatic lifecycle. Scene events are separate from `context.events` and `world.events`.
+
+During an engine frame, the engine advances global timers, dispatches queued global events, resolves gamepad axis edges, updates the scene manager, updates audio, and finally clears input's transient state and mouse delta. Drawing occurs inside the engine's logical-resolution viewport. See [World](world.md), [Camera manager](camera-manager.md), and [Rendering](rendering.md) for optional scene-owned building blocks.
