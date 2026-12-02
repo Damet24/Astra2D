@@ -36,16 +36,16 @@ end
 function RenderSystem.submit(world, pipeline)
 	local renderables = {}
 
-	world:query({
-		Components.Transform,
-		Components.Sprite,
-	}, function(entity, components)
-		table.insert(renderables, {
-			entity = entity,
-			transform = components.Transform,
-			sprite = components.Sprite,
-		})
-	end)
+	world:query2(
+        Components.Transform,
+        Components.Sprite,
+        function(entity, t, s)
+            table.insert(renderables, {
+                entity = entity,
+                transform = t,
+                sprite = s,
+            })
+        end)
 
 	table.sort(renderables, function(a, b)
 		return a.entity < b.entity

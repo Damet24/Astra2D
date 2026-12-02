@@ -1,5 +1,6 @@
 local RenderPipeline = require("engine.graphics.RenderPipeline")
 local RenderSystem = require("engine.ecs.systems.renderSystem")
+local Components = require("engine.ecs.component")
 local TilemapRender = require("engine.tilemap.tilemaprender")
 
 local drawn = {}
@@ -24,9 +25,10 @@ local map = {
 local renderer = TilemapRender.new(map, { terrain = { image = "tilemap", quads = { "ground", "trees", "hidden" } } })
 
 local world = {}
-function world:query(_, callback)
-	callback(2, { Transform = { x = 0, y = 0 }, Sprite = { image = "enemy", layer = 20 } })
-	callback(1, { Transform = { x = 0, y = 0 }, Sprite = { image = "player", layer = 20 } })
+function world:query2(componentA, componentB, callback)
+	assert(componentA == Components.Transform and componentB == Components.Sprite)
+	callback(2, { x = 0, y = 0 }, { image = "enemy", layer = 20 })
+	callback(1, { x = 0, y = 0 }, { image = "player", layer = 20 })
 end
 function world:getComponent() return nil end
 
@@ -68,11 +70,10 @@ assert(table.concat(drawn, ",") == "before,ground")
 pipeline:clear()
 drawn = {}
 local animatedWorld = {}
-function animatedWorld:query(_, callback)
-	callback(1, {
-		Transform = { x = 0, y = 0 },
-		Sprite = { image = "static", animations = { walk = { image = "animated", frames = { "frame" } } } },
-	})
+function animatedWorld:query2(componentA, componentB, callback)
+	assert(componentA == Components.Transform and componentB == Components.Sprite)
+	callback(1, { x = 0, y = 0 },
+		{ image = "static", animations = { walk = { image = "animated", frames = { "frame" } } } })
 end
 function animatedWorld:getComponent() return { current = "walk", frame = 1 } end
 RenderSystem.submit(animatedWorld, pipeline)
