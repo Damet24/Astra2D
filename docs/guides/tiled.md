@@ -110,6 +110,8 @@ return Tutorial
 
 Set `initialScene = "tiled_tutorial"` in `main.lua`, then run `love .`. The box should fall onto a wall; if it falls through, check the layer name, rectangle placement and exported file. This scene draws in logical coordinates without a camera, so only the top-left `256 × 240` is visible. The wall center formula accounts for Tiled's rotation around the rectangle's top-left. As in the supplied level, spawn offsets use `offsetx`/`offsety`, not object-layer `x`/`y`; keep the spawn layer at zero tile offset.
 
+The optional [MapQuery API](/api/tilemap#tiled-map-queries) can find layers and objects by name, ID, or criteria, including within groups. It returns raw map tables and does not apply offsets or create colliders; this tutorial's loop handles the wall coordinates and physics explicitly.
+
 ## 3. Understand what is and is not automatic
 
 - `TilemapRender` draws visible top-level tile layers; it does not create physics. The repository's `game/scenes/levels/level.lua` implements the `walls` and `objects` conventions, including the fallback spawn, independently of the engine. A wall named `leftWall` also has special camera-follow behavior in that game level, not in this tutorial. Tiled tile collision shapes, hidden wall layers, and object visibility do not automatically control physics: this wall loop processes every object in a matching layer.

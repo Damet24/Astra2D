@@ -30,7 +30,7 @@ Los sistemas incluidos son `movementSystem`, `physicsMovementSystem`, `physicsSy
 
 `onCollisionStarted(entity, callback)` y `onCollisionEnded(entity, callback)` registran un listener solo para los contactos que implican a una entidad viva concreta. Validan con `Invalid entity` un ID desconocido o ya eliminado y con `callback must be a function` un callback que no sea función. El callback se llama como `callback(otherEntity, collision)` cuando se despachan los eventos; se omiten los contactos si alguna de las dos entidades no existe o está pendiente de borrado. Ambos métodos devuelven una función de desuscripción: al llamarla, el listener se desactiva de inmediato y se encola su eliminación de `world.events`. Esa eliminación se aplica en el siguiente vaciado del gestor de eventos, que ocurre al final de cada despacho.
 
-La tabla `collision` está expresada respecto a la entidad registrada:
+La tabla `collision` proporciona campos relativos a la entidad registrada y campos en el orden original de las fixtures:
 
 | Campo | Significado |
 | --- | --- |
@@ -38,8 +38,11 @@ La tabla `collision` está expresada respecto a la entidad registrada:
 | `selfVelocity` | Velocidad lineal `{ x, y }` del cuerpo de la entidad registrada al comenzar el contacto. |
 | `otherVelocity` | Velocidad lineal `{ x, y }` del otro cuerpo al comenzar el contacto. |
 | `relativeVelocity` | `{ x, y }` igual a `otherVelocity - selfVelocity`. |
+| `selfTag`, `otherTag` | Etiquetas opcionales de las fixtures de la entidad registrada y de la otra, respectivamente. |
+| `selfSensor`, `otherSensor` | Indicadores de sensor de la entidad registrada y de la otra, respectivamente. |
+| `tagA`, `tagB`, `sensorA`, `sensorB` | Las mismas etiquetas e indicadores en el orden original de las fixtures de LÖVE, sin reorganizar por entidad. |
 
-Los cuatro campos valen `nil` en `collision_ended`. Registra `collisionSystem` para que se produzcan estos eventos; [física](physics.md) documenta los datos de los eventos directos.
+Los cuatro campos vectoriales valen `nil` en `collision_ended`; las etiquetas y los indicadores de sensor aparecen en ambos tipos de evento (las etiquetas pueden ser `nil`). Registra `collisionSystem` para que se produzcan estos eventos; [física](physics.md) documenta los datos de los eventos directos.
 
 ```lua
 local stop = world:onCollisionStarted(id, function(other, collision)

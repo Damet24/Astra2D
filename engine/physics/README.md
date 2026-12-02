@@ -34,6 +34,7 @@ world:addComponent(entity, Components.RigidBody, { type = "dynamic" })
 world:addComponent(entity, Components.Collider, {
     shape = "rectangle", width = 32, height = 32,
     offsetX = 0, offsetY = 0, sensor = false,
+    tag = "player", -- etiqueta opcional de contacto, no filtra colisiones
     layer = { 1 }, -- categoria propia; 1 por defecto
     -- mask = { 1 }, -- categorias aceptadas; si se omite, colisiona con todas
 })
@@ -66,7 +67,15 @@ world.events:on("collision_ended", function(contact)
 end)
 ```
 
-No se conserva el objeto `Contact`, que solo es valido durante el callback.
+Ambos eventos incluyen `tagA`, `tagB`, `sensorA` y `sensorB` en el orden de
+las fixtures; las etiquetas pueden ser `nil`. En el inicio tambien se capturan
+las velocidades de ambos cuerpos y la normal de A hacia B, salvo que haya un
+sensor. `Collider.tag` se guarda al crear la fixture, no al modificar el
+componente despues. `world:onCollisionStarted` y `world:onCollisionEnded` tambien
+ofrecen `selfTag`/`otherTag` y `selfSensor`/`otherSensor` relativos a la entidad.
+Al destruir una entidad se borran las etiquetas de sus fixtures antes de destruir
+el cuerpo, por lo que un contacto final generado al destruirlo puede carecer de
+etiquetas. No se conserva el objeto `Contact`, que solo es valido durante el callback.
 Destruir una entidad con `world:destroyEntity(entity)` destruye su cuerpo al
 final de la actualizacion. Los contactos que Box2D genere durante esa destruccion
 se entregan en la siguiente actualizacion. `PhysicsDebugSystem.draw(world)`

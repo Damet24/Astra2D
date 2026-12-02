@@ -35,7 +35,7 @@ If `love` is not on your `PATH`, run the installed LÖVE executable and pass it 
 
 Demo controls: the left and right arrows (or the d-pad and left stick) move, **Space** or gamepad **A** jumps, and **Esc** or gamepad **Start** pauses. To run the standalone Collect example, see its [instructions](docs/examples/index.md).
 
-To use the engine in another LÖVE project, copy the complete `engine/` directory, including `engine/lib/`, into the game source directory next to its `main.lua`. The [Your First Project](docs/getting-started/first-project.md) guide shows a complete setup and scene.
+To use the engine in another LÖVE project, copy the complete `engine/` directory, including `engine/lib/`, into the game source directory next to its `main.lua`. The [Your First Project](docs/getting-started/first-project.md) guide shows a complete setup and scene. In an existing project, `astra2d engine:update [ruta]` replaces `engine/` with the latest release (`--ref` requests a specific tag). See the [CLI guide](docs/getting-started/cli.md#update-the-engine) for the fallback behavior and replacement warnings.
 
 ## Documentation
 

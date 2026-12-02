@@ -52,6 +52,8 @@ excluye `node_modules/` y archivos de desarrollo.
 astra2d init <project-name> [ruta]
 astra2d scene:create <name> [ruta]
 astra2d s:c <name> [ruta]
+astra2d engine:update [ruta]
+astra2d e:u [ruta]
 ```
 
 ### `init`
@@ -78,6 +80,32 @@ La plantilla genera `main.lua`, que importa `game.config.resourceDefinitions` y
 `game.config.inputMaps`, y `game/config/` con `collisionLayer.lua`,
 `inputMaps.lua` y `resourceDefinitions.lua`. Las escenas se crean en
 `game/scenes/`.
+
+### `engine:update`
+
+Reemplaza `engine/` en un proyecto ya creado con el engine del último release (o
+del último tag si no hay releases) de `Damet24/Astra2D`. La `ruta` es la raíz del
+proyecto y por defecto es `.`; solo se sustituye `engine/`, así que `main.lua` y
+`game/` se conservan. Se pierden los cambios locales dentro de `engine/`:
+guárdalos antes de actualizar y comprueba la compatibilidad de tu juego.
+
+```sh
+astra2d engine:update                 # directorio actual
+astra2d engine:update ../mi-juego     # otro proyecto
+astra2d e:u . --ref v0.3.0            # un release/tag concreto
+astra2d engine:update --help
+```
+
+El comando exige que exista `engine/engine.lua` en el destino. Prepara el engine
+nuevo en una carpeta temporal junto al proyecto y solo intercambia los directorios
+cuando la copia terminó correctamente. Si falla la instalación, intenta restaurar
+el anterior; si no puede hacerlo, indica la ruta de la copia de respaldo.
+
+Si la descarga falla, incluso con `--ref`, avisa e instala una copia local: en
+desarrollo prefiere `engine/` del repositorio y, si no está disponible, usa la
+incluida en el paquete npm. Esta copia puede ser de otra versión distinta a la
+solicitada; si no existe ninguna, el comando falla. Define `GITHUB_TOKEN` para
+más límite de la API.
 
 ### `scene:create`
 

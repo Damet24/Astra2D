@@ -30,7 +30,7 @@ Included systems are `movementSystem`, `physicsMovementSystem`, `physicsSystem`,
 
 `onCollisionStarted(entity, callback)` and `onCollisionEnded(entity, callback)` register a listener only for contacts involving a specific live entity. They assert `Invalid entity` for an unknown or destroyed ID and `callback must be a function` otherwise. The callback is called as `callback(otherEntity, collision)` when events are dispatched; contacts are skipped if either entity is missing or pending destruction. Both methods return an unsubscribe function: calling it immediately deactivates the listener and queues its removal from `world.events`. That removal is applied at the next event-manager flush, which happens at the end of each dispatch.
 
-The `collision` table is relative to the registered entity:
+The `collision` table provides both entity-relative fields and the original fixture-order fields:
 
 | Field | Meaning |
 | --- | --- |
@@ -38,8 +38,11 @@ The `collision` table is relative to the registered entity:
 | `selfVelocity` | `{ x, y }` linear velocity of the registered entity's body at contact start. |
 | `otherVelocity` | `{ x, y }` linear velocity of the other body at contact start. |
 | `relativeVelocity` | `{ x, y }` equal to `otherVelocity - selfVelocity`. |
+| `selfTag`, `otherTag` | Optional fixture tags for the registered entity and the other entity, respectively. |
+| `selfSensor`, `otherSensor` | Sensor flags for the registered entity and the other entity, respectively. |
+| `tagA`, `tagB`, `sensorA`, `sensorB` | The same tags and flags in the original LÖVE fixture order, not reordered for the registered entity. |
 
-All four fields are `nil` for `collision_ended`. Register `collisionSystem` for these events to be produced; [physics](physics.md) documents the raw event payload.
+The four vector fields are `nil` for `collision_ended`; tags and sensor flags are included in both event types (tags may be `nil`). Register `collisionSystem` for these events to be produced; [physics](physics.md) documents the raw event payload.
 
 ```lua
 local stop = world:onCollisionStarted(id, function(other, collision)

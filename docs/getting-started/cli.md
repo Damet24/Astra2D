@@ -49,6 +49,22 @@ my-game/
 
 `main.lua` requires `game.config.resourceDefinitions` and `game.config.inputMaps`, and sets `initialScene = "main"`. The initial scene prints a timer and exits on Enter or gamepad Start. This is a minimal starting point: it has no assets, cameras, or physics, and does not replace the example game in [Installation](/getting-started/installation).
 
+## Update the engine
+
+```sh
+astra2d engine:update
+astra2d engine:update ../my-game
+astra2d e:u . --ref v0.3.0
+```
+
+`engine:update` (alias `e:u`) replaces `engine/` in an existing project with the engine from the latest GitHub release or tag of `Damet24/Astra2D`. The optional path is the project root and defaults to `.`. Only `engine/` is replaced: `main.lua` and `game/` are left untouched, so your scenes and configuration stay as they are. Use `--ref` to request a specific tag instead of the latest one. Local changes inside `engine/` are discarded; back them up and check game compatibility before updating.
+
+The destination must already contain `engine/engine.lua`; the command will not create a project by itself (use `init` for that). The new engine is staged next to the project and swapped in only after the copy succeeds. If installation fails, the CLI attempts to restore the previous `engine/`; if it cannot, it reports the backup location. If the download fails, even with `--ref`, the CLI warns and installs a local copy: in development it prefers the repository's `engine/`, otherwise it uses the copy bundled with the npm package. That copy may not match the requested version; if no local copy exists, the command fails. Set `GITHUB_TOKEN` for a higher API rate limit.
+
+```sh
+astra2d engine:update --help
+```
+
 ## Create scenes
 
 ```sh

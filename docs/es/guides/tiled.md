@@ -110,6 +110,8 @@ return Tutorial
 
 Establece `initialScene = "tiled_tutorial"` en `main.lua` y ejecuta `love .`. La caja debería caer sobre una pared; si la atraviesa, comprueba el nombre de la capa, la posición del rectángulo y el archivo exportado. Esta escena dibuja en coordenadas lógicas sin cámara, así que solo se ven los `256 × 240` superiores izquierdos. La fórmula del centro de la pared tiene en cuenta que Tiled rota el rectángulo alrededor de su esquina superior izquierda. Como en el nivel suministrado, los desplazamientos del spawn usan `offsetx`/`offsety`, no `x`/`y` de la capa de objetos; mantén el desplazamiento en tiles de la capa de spawn en cero.
 
+La [API opcional MapQuery](/es/api/tilemap#consultas-de-mapas-de-tiled) permite buscar capas y objetos por nombre, ID o criterios, también dentro de grupos. Devuelve las tablas originales del mapa y no aplica desplazamientos ni crea colliders; el bucle de este tutorial gestiona explícitamente las coordenadas y la física de las paredes.
+
 ## 3. Qué es automático y qué no
 
 - `TilemapRender` dibuja las capas de tiles visibles de nivel superior; no crea física. `game/scenes/levels/level.lua` del repositorio implementa las convenciones `walls` y `objects`, incluido el spawn alternativo, independientemente del motor. Una pared llamada `leftWall` también tiene un comportamiento especial de seguimiento de cámara en ese nivel del juego, no en este tutorial. Las formas de colisión de los tiles de Tiled, las capas de paredes ocultas y la visibilidad de los objetos no controlan automáticamente la física: este bucle procesa todos los objetos de una capa coincidente.

@@ -92,7 +92,7 @@ end
 return Tutorial
 ```
 
-`createEntity` returns a numeric ID. Components are tables indexed by that ID and named using `C`; `query` passes a table keyed by component name, but entity traversal order is unspecified. `query2(compA, compB, callback)` is the two-component alternative: it passes both component tables directly and is what `physicsSyncSystem` uses. A system is a table with plain functions such as `update(world, dt)`, not colon methods. `addSystem` immediately calls its optional `init(world)`. `PhysicsFactory.create` explicitly creates the body and fixture, applies `Collider.layer` / `Collider.mask` filters, and associates fixture user data with the entity; components alone do not create them. Both the player and floor need colliders. Categories are integers 1-16: `layer` defaults to `{ 1 }`, while an omitted `mask` collides with everything.
+`createEntity` returns a numeric ID. Components are tables indexed by that ID and named using `C`; `query` passes a table keyed by component name, but entity traversal order is unspecified. `query2(compA, compB, callback)` is the two-component alternative: it passes both component tables directly and is used by `physicsSyncSystem` and `renderSystem`. A system is a table with plain functions such as `update(world, dt)`, not colon methods. `addSystem` immediately calls its optional `init(world)`. `PhysicsFactory.create` explicitly creates the body and fixture, applies `Collider.layer` / `Collider.mask` filters, and associates fixture user data with the entity; components alone do not create them. Both the player and floor need colliders. Categories are integers 1-16: `layer` defaults to `{ 1 }`, while an omitted `mask` collides with everything.
 
 ## 2. Follow the frame order
 
@@ -102,7 +102,7 @@ return Tutorial
 2. `PhysicsMovement` sends changed `Velocity` commands to non-static bodies. It sends both axes when either command changes; unchanged commands are not resent, allowing gravity and collisions to affect the body. `Velocity` is a command, not the current physical velocity.
 3. `PhysicsSystem` advances the LÖVE physics world in accumulated `1/60`-second steps, with no step cap. A frame shorter than a step may do no physics step.
 4. `PhysicsSync` copies body position and angle into `Transform`. Use the body to reposition physical entities; changing only `Transform` will be overwritten by sync.
-5. `CollisionSystem` queues contact events produced by the step. It installs and replaces physics callbacks when registered. Events contain fixture entity IDs; `collision_started` also includes both bodies' velocities, sensor flags and, when neither fixture is a sensor, the normal from fixture A to B. Events are dispatched after all systems.
+5. `CollisionSystem` queues contact events produced by the step. It installs and replaces physics callbacks when registered. Both events contain fixture entity IDs, optional tags and sensor flags; `collision_started` also includes both bodies' velocities and, when neither fixture is a sensor, the normal from fixture A to B. Events are dispatched after all systems.
 
 For non-physics entities, register `engine.ecs.systems.movementSystem`: it integrates `Transform` and `Velocity` with `dt` and skips entities with `RigidBody`. For sprites, register animation as needed and use `RenderSystem.draw` or submit sprites with tiles through a pipeline; neither rendering nor physics systems are registered automatically. See [rendering architecture](/architecture/modules/rendering).
 
@@ -123,7 +123,7 @@ end)
 stop()
 ```
 
-`collision.normal`, `selfVelocity`, `otherVelocity` and `relativeVelocity` are `{ x, y }` tables relative to the registered entity: `relativeVelocity` is `otherVelocity - selfVelocity`, and the normal is reversed for the second fixture so it points from the registered entity toward the other one. The normal is `nil` for sensor contacts, and all four fields are `nil` for `collision_ended`. Raw `world.events` listeners are still available; see [events](/api/events) and [physics](/api/physics).
+`collision.normal`, `selfVelocity`, `otherVelocity` and `relativeVelocity` are `{ x, y }` tables relative to the registered entity: `relativeVelocity` is `otherVelocity - selfVelocity`, and the normal is reversed for the second fixture so it points from the registered entity toward the other one. The normal is `nil` for sensor contacts, and all four fields are `nil` for `collision_ended`. Both event types also expose `selfTag`/`otherTag` and `selfSensor`/`otherSensor` relative to the registered entity, alongside `tagA`/`tagB` and `sensorA`/`sensorB` in fixture order. Set `Collider.tag` before `PhysicsFactory.create` to label its fixture. Raw `world.events` listeners are still available; see [events](/api/events) and [physics](/api/physics).
 
 ## 4. Destruction and limitations
 

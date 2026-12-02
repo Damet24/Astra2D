@@ -2,6 +2,18 @@
 
 All notable versions of Astra 2D are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- CLI `engine:update` command (alias `e:u`) replaces `engine/` in an existing project with the latest GitHub release/tag, or a requested `--ref`. It keeps `main.lua` and `game/` untouched, attempts to restore the previous engine if installation fails, and falls back to a local engine copy when the download fails (even for an explicit `--ref`).
+- `engine.tilemap.mapQuery` queries Tiled Lua layers and objects, including grouped layers, criteria, and simple bounds queries.
+- `Collider.tag` is recorded per fixture; collision start and end events expose fixture tags and sensor flags, including entity-relative fields in `World` collision callbacks.
+
+### Changed
+
+- `renderSystem` now uses `World:query2` to collect transforms and sprites.
+
 ## [0.3.0] - 2026-11-24
 
 ### Added
