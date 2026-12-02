@@ -110,7 +110,7 @@ return Tutorial
 
 Establece `initialScene = "tiled_tutorial"` en `main.lua` y ejecuta `love .`. La caja debería caer sobre una pared; si la atraviesa, comprueba el nombre de la capa, la posición del rectángulo y el archivo exportado. Esta escena dibuja en coordenadas lógicas sin cámara, así que solo se ven los `256 × 240` superiores izquierdos. La fórmula del centro de la pared tiene en cuenta que Tiled rota el rectángulo alrededor de su esquina superior izquierda. Como en el nivel suministrado, los desplazamientos del spawn usan `offsetx`/`offsety`, no `x`/`y` de la capa de objetos; mantén el desplazamiento en tiles de la capa de spawn en cero.
 
-La [API opcional MapQuery](/es/api/tilemap#consultas-de-mapas-de-tiled) permite buscar capas y objetos por nombre, ID o criterios, también dentro de grupos. Devuelve las tablas originales del mapa y no aplica desplazamientos ni crea colliders; el bucle de este tutorial gestiona explícitamente las coordenadas y la física de las paredes.
+La [API MapQuery](/es/api/tilemap#consultas-de-mapas-de-tiled) permite buscar capas y objetos por nombre, ID o criterios, también dentro de grupos. Devuelve las tablas originales del mapa y no aplica desplazamientos ni crea colliders; el bucle de este tutorial gestiona explícitamente las coordenadas y la física de las paredes. El `level.lua` del juego usa MapQuery para sus capas `walls` y `objects` de nivel superior y delega la creación de paredes en `game.ecs.factory.wallFactory`. Ignora deliberadamente las capas anidadas; las manzanas y los marcadores de enemigos usan las coordenadas originales de los objetos, mientras que los offsets de las paredes y los offsets en píxeles del spawn se gestionan por separado.
 
 ## 3. Qué es automático y qué no
 

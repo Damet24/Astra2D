@@ -110,7 +110,7 @@ return Tutorial
 
 Set `initialScene = "tiled_tutorial"` in `main.lua`, then run `love .`. The box should fall onto a wall; if it falls through, check the layer name, rectangle placement and exported file. This scene draws in logical coordinates without a camera, so only the top-left `256 × 240` is visible. The wall center formula accounts for Tiled's rotation around the rectangle's top-left. As in the supplied level, spawn offsets use `offsetx`/`offsety`, not object-layer `x`/`y`; keep the spawn layer at zero tile offset.
 
-The optional [MapQuery API](/api/tilemap#tiled-map-queries) can find layers and objects by name, ID, or criteria, including within groups. It returns raw map tables and does not apply offsets or create colliders; this tutorial's loop handles the wall coordinates and physics explicitly.
+The [MapQuery API](/api/tilemap#tiled-map-queries) can find layers and objects by name, ID, or criteria, including within groups. It returns raw map tables and does not apply offsets or create colliders; this tutorial's loop handles the wall coordinates and physics explicitly. The game's `level.lua` uses MapQuery for its top-level `walls` and `objects` layers and delegates wall creation to `game.ecs.factory.wallFactory`. It deliberately ignores nested layers; apples and enemy markers use their raw object coordinates, while wall offsets and spawn pixel offsets are handled separately.
 
 ## 3. Understand what is and is not automatic
 

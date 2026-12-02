@@ -1,6 +1,7 @@
 local Scene = require("engine.scene.scene")
 local utils = require("engine.graphics.utils")
 local TilemapRender = require("engine.tilemap.tilemaprender")
+local MapQuery = require("engine.tilemap.mapQuery")
 local RenderPipeline = require("engine.graphics.RenderPipeline")
 local CameraManager = require("engine.camera.cameraManager")
 local RenderSystem = require("engine.ecs.systems.renderSystem")
@@ -13,24 +14,42 @@ local PhysicsSystem = require("engine.ecs.systems.physicsSystem")
 local PhysicsSyncSystem = require("engine.ecs.systems.physicsSyncSystem")
 local CollisionSystem = require("engine.ecs.systems.collisionSystem")
 local PhysicsDebugSystem = require("engine.ecs.systems.physicsDebugSystem")
-local PhysicsFactory = require("engine.physics.PhysicsFactory")
+
 local PlayerSystem = require("game.ecs.systems.playerSystem")
 local EnemySystem = require("game.ecs.systems.enemySystem")
 local GraphicsUtils = require("engine.graphics.utils")
 local SpriteFont = require("engine.graphics.spriteFont")
 local EnemySpawnSystem = require("game.ecs.systems.enemySpawnSystem")
+local PlayerFactory = require("game.ecs.factory.playerFactory")
+local ItemFactory = require("game.ecs.factory.itemFactory")
+local WallFactory = require("game.ecs.factory.wallFactory")
 
-local function findPlayerSpawn(map)
-    for _, layer in ipairs(map.layers) do
-        if layer.type == "objectgroup" and layer.name == "objects" then
-            for _, object in ipairs(layer.objects) do
-                if object.name == "playerSpawn" and object.shape == "point" then
-                    return {
-                        x = object.x + (layer.offsetx or 0),
-                        y = object.y + (layer.offsety or 0),
-                    }
-                end
-            end
+local function levelObjectLayers(query, name)
+    -- Level conventions only apply to top-level layers, unlike MapQuery's recursive search.
+    local topLevel = {}
+    for _, layer in ipairs(query:getMap().layers or {}) do
+        topLevel[layer] = true
+    end
+
+    return query:layers({
+        name = name,
+        layerType = "objectgroup",
+        match = function(layer) return topLevel[layer] end,
+    })
+end
+
+local function layerFilter(layer)
+    return { match = function(candidate) return candidate == layer end }
+end
+
+local function findPlayerSpawn(query)
+    for _, layer in ipairs(levelObjectLayers(query, "objects")) do
+        local object = query:object({ name = "playerSpawn", shape = "point" }, layerFilter(layer))
+        if object then
+            return {
+                x = object.x + (layer.offsetx or 0),
+                y = object.y + (layer.offsety or 0),
+            }
         end
     end
 
@@ -53,33 +72,6 @@ local function followWithinMap(camera, playerX, playerY, map)
     camera:setPosition(limitAxis(playerX, mapWidth, halfWidth), limitAxis(playerY, mapHeight, halfHeight))
 end
 
-local function createPlayer(world, context, spawn, image, animations)
-    local entity = world:createEntity()
-    world:addComponent(entity, Components.Transform, { x = spawn.x, y = spawn.y })
-    world:addComponent(entity, Components.Velocity, { x = 0, y = 0 })
-    world:addComponent(entity, Components.RigidBody, { type = "dynamic" })
-    world:addComponent(entity, Components.Collider, { shape = "rectangle", width = 18, height = 28 })
-    world:addComponent(entity, Components.Sprite, {
-        image = image,
-        layer = 40,
-        origin = { x = 16, y = 16 },
-        flipH = false,
-        animations = animations,
-    })
-    world:addComponent(
-        entity,
-        Components.Animation,
-        { current = "idle", frame = 1, timer = 0, playing = true, loop = true }
-    )
-    local body, fixture = PhysicsFactory.create(world, entity)
-    fixture:setFriction(0)
-    body:setFixedRotation(true)
-    world:addSystem(PlayerSystem.new(context.inputManager, entity, context.audioManager))
-    local transform = assert(world:getComponent(entity, Components.Transform))
-
-    return entity, transform
-end
-
 local function drawStaticBackground(image, viewport, indexY)
     local screenWidth, screenHeight = viewport.getViewportDimensions()
     local tileW, tileH = 64, 64
@@ -88,70 +80,6 @@ local function drawStaticBackground(image, viewport, indexY)
     for y = -tileH, screenHeight, tileH do
         for x = 0, screenWidth, tileW do
             love.graphics.draw(image, x, y + offsetY)
-        end
-    end
-end
-
-local function createCollectible(world, x, y, image, animation)
-    local entity = world:createEntity()
-
-    world:addComponent(entity, Components.Transform, { x = x, y = y })
-    world:addComponent(entity, Components.RigidBody, { type = "static" })
-    world:addComponent(entity, Components.Collider, {
-        shape = "rectangle",
-        width = 24,
-        height = 24,
-        sensor = true,
-    })
-
-    -- Componente propio para identificar los coleccionables.
-    world:addComponent(entity, "Collectible")
-
-    world:addComponent(entity, Components.Sprite, {
-        image = image,
-        layer = 40,
-        origin = { x = 16, y = 16 },
-        animations = { idle = animation },
-    })
-    world:addComponent(entity, Components.Animation, {
-        current = "idle",
-        frame = 1,
-        timer = 0,
-        playing = true,
-        loop = true,
-    })
-
-    PhysicsFactory.create(world, entity)
-    return entity
-end
-
-local function createWall(world, layer, level)
-    local offsetX = (layer.x or 0) * level.map.tilewidth + (layer.offsetx or 0)
-    local offsetY = (layer.y or 0) * level.map.tileheight + (layer.offsety or 0)
-    for _, object in ipairs(layer.objects) do
-        assert(object.shape == "rectangle", "walls must contain only rectangles")
-        local rotation = math.rad(object.rotation or 0)
-        local cos, sin = math.cos(rotation), math.sin(rotation)
-        local entity = world:createEntity()
-        local wallX = offsetX + object.x + cos * object.width / 2 - sin * object.height / 2
-        local wallY = offsetY + object.y + sin * object.width / 2 + cos * object.height / 2
-        world:addComponent(entity, Components.Transform, {
-            x = wallX,
-            y = wallY,
-            rotation = rotation,
-        })
-        world:addComponent(entity, Components.RigidBody, { type = "static" })
-        world:addComponent(entity, Components.Collider, {
-            shape = "rectangle",
-            width = object.width,
-            height = object.height,
-        })
-        PhysicsFactory.create(world, entity)
-
-        if object.name == "leftWall" then
-            level.leftWallEntity = entity
-            level.leftWallHalfWidth = object.width / 2
-            level.leftWallMargin = -16
         end
     end
 end
@@ -171,7 +99,8 @@ function Level.new(context, config)
 
     self.context = context
     self.map = config.map
-    self.spawn = findPlayerSpawn(config.map) or { x = 80, y = 32 }
+    self.mapQuery = MapQuery.new(self.map)
+    self.spawn = findPlayerSpawn(self.mapQuery) or { x = 80, y = 32 }
     self.tilesets = config.tilesets or {
         ["Terrain (16x16)"] = { resource = "terrain", tilewidth = 16, tileheight = 16 },
     }
@@ -219,21 +148,38 @@ function Level:onLoad()
     local appleImage = resourceManager:get(self, "fruit_apple")
     local appleAnimation = utils.loadAnimation(appleImage, 32, 32, 0.05)
 
+    self.scoreCounter = self.counters:create("lives", {
+        target = 100,
+         event = "lives_counter"
+    })
 
+    self.events:on("lives_counter", function()
+        self.scoreCounter:reset()
+        self.lives = self.lives + 1
+    end)
 
-    for _, layer in ipairs(self.map.layers) do
-        if layer.type == "objectgroup" and layer.name == "walls" then
-            createWall(self.world, layer, self)
-        elseif layer.type == "objectgroup" and layer.name == "objects" then
-            for _, object in ipairs(layer.objects) do
-                if object.name == "apple" and object.shape == "point" then
-                    -- Coordenadas de ejemplo: ajústalas a tu mapa.
-                    createCollectible(world, object.x, object.y, appleImage, appleAnimation)
-                elseif object.name == "enemySpawn" and object.shape == "point" then
+    local query = self.mapQuery
+    for _, layer in ipairs(levelObjectLayers(query)) do
+        if layer.name == "walls" then
+            local offsetX = (layer.x or 0) * self.map.tilewidth + (layer.offsetx or 0)
+            local offsetY = (layer.y or 0) * self.map.tileheight + (layer.offsety or 0)
+            for _, object in ipairs(query:objects(nil, layerFilter(layer))) do
+                local entity = WallFactory.create(world, object, offsetX, offsetY)
+                if object.name == "leftWall" then
+                    self.leftWallEntity = entity
+                    self.leftWallHalfWidth = object.width / 2
+                    self.leftWallMargin = -16
+                end
+            end
+        elseif layer.name == "objects" then
+            for _, object in ipairs(query:objects({ shape = "point" }, layerFilter(layer))) do
+                if object.name == "apple" then
+                    ItemFactory.createCollectible(world, object.x, object.y, appleImage, appleAnimation)
+                elseif object.name == "enemySpawn" then
                     world:addComponent(world:createEntity(), "EnemySpawn", {
                         x = object.x,
                         y = object.y,
-                        type = object.properties["type"],
+                        type = query:property(object, "type"),
                     })
                 end
             end
@@ -248,7 +194,8 @@ function Level:onLoad()
         fall = utils.loadAnimation(resourceManager:get(self, "player_fall"), 32, 32, 0.1),
     }
 
-    local player, transform = createPlayer(self.world, self.context, self.spawn, image, animations)
+    local player, transform = PlayerFactory.create(world, self.spawn, image, animations)
+    world:addSystem(PlayerSystem.new(self.context.inputManager, player, self.context.audioManager))
     self.player = player
 
     local enemyImage = resourceManager:get(self, "mask_dude_run")
@@ -265,8 +212,6 @@ function Level:onLoad()
 
     self.context.audioManager:playMusic("music", { loop = true })
 
-
-    self.score = 0
     self.lives = 3
 
     world:onCollisionStarted(self.player, function(other, collision)
@@ -296,7 +241,7 @@ function Level:onLoad()
             body:setLinearVelocity(velocityX, -220)
             velocity.x, velocity.y = velocityX, -220
             self.context.audioManager:playSound("explosion")
-            self.score = self.score + 5
+            self.scoreCounter:add(5)
         else
             -- Colisión lateral.
             local body = world:getComponent(self.player, Components.RigidBody).body
@@ -328,7 +273,7 @@ function Level:onLoad()
             world:removeComponent(other, "Collectible")
             world:destroyEntity(other)
 
-            self.score = self.score + 1
+            self.scoreCounter:add(1)
             self.context.audioManager:playSound("coin")
         end
     )
@@ -411,7 +356,7 @@ function Level:draw()
         -- PhysicsDebugSystem.draw(self.world)
     end)
 
-    self.spriteFont:draw("score: " .. self.score, 0, 0)
+    self.spriteFont:draw("score: " .. self.scoreCounter:value(), 0, 0)
     self.spriteFont:draw("live: " .. self.lives, 100, 0)
 end
 
