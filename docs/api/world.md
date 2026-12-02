@@ -10,7 +10,7 @@ Except where a return is specified, methods return no values. Component names ar
 | --- | --- |
 | `createEntity()` | Returns a new numeric ID, starting at 1 per world and increasing monotonically. |
 | `destroyEntity(entity)` | Marks an existing ID for deletion; unknown IDs are ignored. It remains queryable until flush. |
-| `flushDestroy()` | Removes marked entities and all their components; destroys their current `RigidBody.body` if present and not already destroyed. Clears the pending set. |
+| `flushDestroy()` | Removes marked entities and all their components; destroys their current `RigidBody.body` if present and not already destroyed. Automatically unsubscribes their entity-scoped collision listeners. Clears the pending set. |
 | `addComponent(entity, name, data)` | Stores or replaces data under the name; `nil` or `false` data becomes `{}`. Asserts `Invalid entity` if the ID is not live. |
 | `getComponent(entity, name)` | Returns stored data or `nil`; it does not validate the entity. |
 | `hasComponent(entity, name)` | Returns whether the stored value is non-`nil`. |
@@ -28,7 +28,7 @@ Included systems are `movementSystem`, `physicsMovementSystem`, `physicsSystem`,
 
 ## Collision callbacks
 
-`onCollisionStarted(entity, callback)` and `onCollisionEnded(entity, callback)` register a listener only for contacts involving a specific live entity. They assert `Invalid entity` for an unknown or destroyed ID and `callback must be a function` otherwise. The callback is called as `callback(otherEntity, collision)` when events are dispatched; contacts are skipped if either entity is missing or pending destruction. Both methods return an unsubscribe function: calling it immediately deactivates the listener and queues its removal from `world.events`. That removal is applied at the next event-manager flush, which happens at the end of each dispatch.
+`onCollisionStarted(entity, callback)` and `onCollisionEnded(entity, callback)` register a listener only for contacts involving a specific live entity. They assert `Invalid entity` for an unknown or destroyed ID and `callback must be a function` otherwise. The callback is called as `callback(otherEntity, collision)` when events are dispatched; contacts are skipped if either entity is missing or pending destruction. Both methods return an unsubscribe function: calling it immediately deactivates the listener and queues its removal from `world.events`. `flushDestroy()` automatically unsubscribes all such listeners belonging to each destroyed entity, including listeners registered after it was marked for destruction; listeners belonging to other entities and raw `world.events` listeners are unaffected. In either case, removal from the event manager is applied at its next flush, which happens at the end of each dispatch. Calling the unsubscribe function again is safe.
 
 The `collision` table provides both entity-relative fields and the original fixture-order fields:
 

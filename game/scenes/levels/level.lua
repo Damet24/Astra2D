@@ -126,14 +126,20 @@ function Level:onLoad()
     })
     self.cameraManager:setActive("gameplay")
     local tilesets = {}
+    local cull = { maxQuadWidth = 0, maxQuadHeight = 0 }
     for name, definition in pairs(self.tilesets) do
         tilesets[name] = utils.loadQuads(resourceManager:get(self, definition.resource), definition.tilewidth,
             definition.tileheight)
+        cull.maxQuadWidth = math.max(cull.maxQuadWidth, definition.tilewidth)
+        cull.maxQuadHeight = math.max(cull.maxQuadHeight, definition.tileheight)
     end
+    self.tilemapCull = os.getenv("ASTRA_TILEMAP_CULL") ~= "0" and cull or false
     self.tilemapRender = TilemapRender.new(self.map, tilesets)
+    self.tilemapRender.profiler = self.context.profiler
     self.pipeline = RenderPipeline.new()
     self.world = World.new(0, 640, true)
     local world = self.world
+    world.profiler = self.context.profiler
     world:addSystem(AnimationSystem)
     world:addSystem(MovementSystem)
     world:addSystem(PhysicsMovementSystem)
@@ -349,7 +355,7 @@ function Level:draw()
     end
 
     self.pipeline:clear()
-    self.tilemapRender:submit(self.pipeline)
+    self.tilemapRender:submit(self.pipeline, self.tilemapCull)
     RenderSystem.submit(self.world, self.pipeline)
     self.cameraManager:getActive():draw(function()
         self.pipeline:draw()

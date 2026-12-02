@@ -14,6 +14,7 @@ function World.new(xg, yg, slepp)
 	self.systems = {}
 	self.pendingDestroy = {}
 	self.fixtureTags = {}
+	self.collisionListeners = {}
 
 	self.events = EventManager.new()
 	self.physics = PhysicsWorld.new(xg, yg, slepp)
@@ -44,6 +45,14 @@ function World:flushDestroy()
 				self.fixtureTags[fixture] = nil
 			end
 			rigidBody.body:destroy()
+		end
+
+		local listeners = self.collisionListeners[entity]
+		if listeners then
+			self.collisionListeners[entity] = nil
+			for unsubscribe in pairs(listeners) do
+				unsubscribe()
+			end
 		end
 		self.entities[entity] = nil
 
@@ -88,8 +97,11 @@ end
 -- ENTITY QUERY
 
 function World:query(componentNames, callback)
+	-- Reuse scratch space while preserving each lookup for matching results.
+	local found = {}
+	-- Component membership can change between callbacks, so iterate entities.
 	for entity in pairs(self.entities) do
-		local components = {}
+		local count = 0
 		local matches = true
 
 		for _, name in ipairs(componentNames) do
@@ -100,9 +112,26 @@ function World:query(componentNames, callback)
 				break
 			end
 
-			components[name] = component
+			-- Reject invalid result keys before looking up the next component.
+			if name ~= name then
+				found[name] = component
+			end
+			count = count + 1
+			found[count] = name
+			count = count + 1
+			found[count] = component
 		end
 
+		local components
+		if matches then
+			components = {}
+		end
+		for index = 1, count, 2 do
+			if matches then
+				components[found[index]] = found[index + 1]
+			end
+			found[index], found[index + 1] = nil, nil
+		end
 		if matches then
 			callback(entity, components)
 		end
@@ -133,6 +162,27 @@ function World:addSystem(system)
 end
 
 function World:update(dt)
+	local profiler = self.profiler
+	if profiler then
+		local updateStart = profiler:start()
+		local started = profiler:start()
+		for _, system in ipairs(self.systems) do
+			if system.update then system.update(self, dt) end
+		end
+		profiler:finish("world.systems_ms", started)
+		started = profiler:start()
+		self.events:dispatch()
+		profiler:finish("world.events_ms", started)
+		started = profiler:start()
+		self:flushDestroy()
+		profiler:finish("world.flush_ms", started)
+		local entities = 0
+		for _ in pairs(self.entities) do entities = entities + 1 end
+		profiler:add("world.entities", entities)
+		profiler:finish("world.update_ms", updateStart)
+		return
+	end
+
 	for _, system in ipairs(self.systems) do
 		if system.update then
 			system.update(self, dt)
@@ -241,6 +291,7 @@ function World:_onCollision(eventName, entity, callback)
 
     local active = true
 
+    ---@type fun(contact: table)?
     local listener = function(contact)
         if not active then
             return
@@ -276,15 +327,32 @@ function World:_onCollision(eventName, entity, callback)
 
     self.events:on(eventName, listener)
 
-    -- Return an unsubscribe function.
-    return function()
+    local listeners = self.collisionListeners[entity]
+    if not listeners then
+        listeners = {}
+        self.collisionListeners[entity] = listeners
+    end
+
+    local function unsubscribe()
         if not active then
             return
         end
 
         active = false
         self.events:off(eventName, listener)
+        listener = nil
+
+        local registered = self.collisionListeners[entity]
+        if registered then
+            registered[unsubscribe] = nil
+            if not next(registered) then
+                self.collisionListeners[entity] = nil
+            end
+        end
     end
+
+    listeners[unsubscribe] = true
+    return unsubscribe
 end
 
 function World:onCollisionStarted(entity, callback)

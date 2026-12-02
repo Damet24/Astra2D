@@ -83,6 +83,161 @@ do
     world:query2(Components.Transform, Components.Velocity, function() error("removed component matched") end)
 end
 
+-- Query results are independent snapshots of component references, including empty queries.
+do
+    local world = World.new()
+    local a, b, partial = world:createEntity(), world:createEntity(), world:createEntity()
+    local aA, aB, bA, bB = {}, {}, {}, {}
+    world:addComponent(a, "A", aA)
+    world:addComponent(a, "B", aB)
+    world:addComponent(b, "A", bA)
+    world:addComponent(b, "B", bB)
+    world:addComponent(partial, "A", {})
+
+    local retained = {}
+    world:query({ "A", "B", "A" }, function(entity, components)
+        retained[entity] = components
+    end)
+    assert(retained[a] and retained[b] and not retained[partial])
+    assert(retained[a] ~= retained[b])
+    assert(retained[a].A == aA and retained[a].B == aB)
+    assert(retained[b].A == bA and retained[b].B == bB)
+    local count = 0
+    for _ in pairs(retained[a]) do count = count + 1 end
+    assert(count == 2)
+    retained[a].A = "changed"
+    assert(retained[b].A == bA and world:getComponent(a, "A") == aA)
+    world:removeComponent(b, "B")
+    assert(retained[b].B == bB)
+
+    local empty = {}
+    world:query({}, function(entity, components) empty[entity] = components end)
+    assert(empty[a] and empty[b] and empty[partial])
+    assert(empty[a] ~= empty[b] and empty[b] ~= empty[partial] and empty[a] ~= empty[partial])
+    assert(next(empty[a]) == nil and next(empty[b]) == nil and next(empty[partial]) == nil)
+    empty[a].value = true
+    assert(empty[b].value == nil and retained[a].value == nil)
+
+    world.components.A[partial] = false
+    local holeSeen = {}
+    world:query({ "A", nil, "missing" }, function(entity, components)
+        holeSeen[entity] = true
+        assert(components.A and components.missing == nil)
+    end)
+    assert(holeSeen[a] and holeSeen[b] and not holeSeen[partial])
+end
+
+-- Component lookups happen once, in order, and capture values before later lookups mutate them.
+do
+    local world = World.new()
+    local entity, partial = world:createEntity(), world:createEntity()
+    local first, replacement, last, b = {}, {}, {}, {}
+    world:addComponent(entity, "A", first)
+    world:addComponent(entity, "B", b)
+    world:addComponent(partial, "A", {})
+    local getComponent = world.getComponent
+    local calls = {}
+    world.getComponent = function(self, id, name)
+        calls[id] = (calls[id] or "") .. name
+        local result = getComponent(self, id, name)
+        if id == entity and name == "B" then
+            self.components.A[id] = replacement
+        elseif id == entity and name == "A" and result == replacement then
+            result = last
+        end
+        return result
+    end
+    local retained
+    world:query({ "A", "B", "A" }, function(id, components)
+        assert(id == entity)
+        retained = components
+    end)
+    assert(calls[entity] == "ABA" and calls[partial] == "AB")
+    assert(retained.A == last and retained.B == b)
+
+    world.components.A[entity] = first
+    world:query({ "A", "B" }, function(id, components)
+        assert(id == entity and components.A == first and components.B == b)
+    end)
+
+    local lookups = 0
+    world.getComponent = function()
+        lookups = lookups + 1
+        return {}
+    end
+    local ok = pcall(function() world:query({ 0 / 0, "B" }, function() end) end)
+    assert(not ok and lookups == 1, "invalid keys must fail before later lookups")
+end
+
+-- Callbacks can change later candidates, pending destruction, and even the query itself.
+do
+    local world = World.new()
+    for _ = 1, 4 do world:createEntity() end
+    local order = {}
+    for entity in pairs(world.entities) do order[#order + 1] = entity end
+    local first, added, removed, pending = order[1], order[2], order[3], order[4]
+    for _, entity in ipairs({ first, removed, pending }) do
+        world:addComponent(entity, "A", {})
+        world:addComponent(entity, "B", {})
+    end
+    local seen = {}
+    world:query({ "A", "B" }, function(entity, components)
+        seen[entity] = components
+        if entity == first then
+            world:addComponent(added, "A", {})
+            world:addComponent(added, "B", {})
+            world:removeComponent(removed, "B")
+            world:destroyEntity(pending)
+        end
+    end)
+    assert(seen[first] and seen[added] and not seen[removed] and seen[pending])
+    assert(world.pendingDestroy[pending])
+    local query2Seen = {}
+    world:query2("A", "B", function(entity) query2Seen[entity] = true end)
+    assert(query2Seen[first] and query2Seen[added] and not query2Seen[removed] and query2Seen[pending])
+    world:flushDestroy()
+    world:query2("A", "B", function(entity) assert(entity ~= pending) end)
+
+    local names, visits = {}, {}
+    world:query(names, function(entity, components)
+        visits[#visits + 1] = entity
+        if #visits == 1 then
+            assert(next(components) == nil)
+            names[1] = "only-later"
+            world:addComponent(added, "only-later", {})
+            world:addComponent(removed, "only-later", {})
+        else
+            assert(components["only-later"])
+        end
+    end)
+    assert(visits[1] == first and visits[2] == added and visits[3] == removed)
+end
+
+-- Nested queries and flushing during a callback must not disturb retained results.
+do
+    local world = World.new()
+    for _ = 1, 3 do
+        local entity = world:createEntity()
+        world:addComponent(entity, "A", { entity = entity })
+    end
+    local order = {}
+    for entity in pairs(world.entities) do order[#order + 1] = entity end
+    local seen = {}
+    world:query({ "A" }, function(entity, components)
+        seen[entity] = components
+        if entity == order[1] then
+            local nested = {}
+            world:query({ "A" }, function(id, inner) nested[id] = inner end)
+            assert(nested[entity] ~= components and nested[entity].A == components.A)
+            world:destroyEntity(order[2])
+            world:flushDestroy()
+        end
+    end)
+    assert(seen[order[1]] and not seen[order[2]] and seen[order[3]])
+    assert(seen[order[1]] ~= seen[order[3]])
+    assert(seen[order[1]].A.entity == order[1] and seen[order[3]].A.entity == order[3])
+end
+
 -- Deferred cleanup removes components and fixture tags without destroying bodies twice.
 do
     local world = World.new()

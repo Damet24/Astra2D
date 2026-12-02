@@ -2,6 +2,19 @@
 
 All notable versions of Astra 2D are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Optional engine profiler with bounded samples, timings, counters, graphics statistics, and English and Spanish performance guides.
+- Optional conservative tilemap culling, including a fast path for caller-supplied maximum quad sizes.
+
+### Changed
+
+- `World:query` avoids allocating a result table for entities that do not match.
+- Entity-scoped collision listeners are automatically unsubscribed when their entity is destroyed and flushed.
+- The demo level enables tilemap culling and can be profiled with `ASTRA_PROFILE=1`.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

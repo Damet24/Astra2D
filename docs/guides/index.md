@@ -9,5 +9,6 @@ These tutorials build on [Your First Project](/getting-started/first-project). E
 - [Integrate Tiled maps](./tiled): export, render, and create wall colliders.
 - [Configure cameras and viewport](./cameras): world views and coordinate conversion.
 - [Work with entities and systems](./ecs): ECS, physics, and system order.
+- [Measure performance](./performance): profiling, metrics, and comparisons.
 
 For concise method signatures and return values, see the [API reference](/api/). To see the components working together, try the [example project](/examples/).

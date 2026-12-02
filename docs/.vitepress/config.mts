@@ -53,6 +53,7 @@ const enSidebar = [
       { text: "Tiled maps", link: "/guides/tiled" },
       { text: "Cameras and viewport", link: "/guides/cameras" },
       { text: "Entities and systems", link: "/guides/ecs" },
+      { text: "Performance", link: "/guides/performance" },
     ],
   },
   {
@@ -142,6 +143,7 @@ const esSidebar = [
       { text: "Mapas de Tiled", link: "/es/guides/tiled" },
       { text: "Cámaras y viewport", link: "/es/guides/cameras" },
       { text: "Entidades y sistemas", link: "/es/guides/ecs" },
+      { text: "Rendimiento", link: "/es/guides/performance" },
     ],
   },
   {

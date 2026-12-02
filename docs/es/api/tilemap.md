@@ -8,13 +8,31 @@ Los módulos de tilemap tienen responsabilidades distintas. `require("engine.til
 
 | Método | Parámetros y efecto |
 | --- | --- |
-| `renderLayer(layer)` | Dibuja una capa inmediatamente, independientemente de su tipo o visibilidad. |
-| `render()` | Dibuja las entradas `tilelayer` visibles en el orden de `map.layers`. |
-| `submit(pipeline)` | Añade un callback por cada `tilelayer` visible, en `layer.properties.layer` o su posición desde 1 en `map.layers` (incluidas capas no tile). El pipeline valida la capa. |
+| `renderLayer(layer, cull)` | Dibuja una capa inmediatamente, independientemente de su tipo o visibilidad. |
+| `render(cull)` | Dibuja las entradas `tilelayer` visibles en el orden de `map.layers`. |
+| `submit(pipeline, cull)` | Añade un callback por cada `tilelayer` visible, en `layer.properties.layer` o su posición desde 1 en `map.layers` (incluidas capas no tile). El pipeline valida la capa. |
 
 El mapa finito de estilo Tiled necesita `width`, `height`, `tilewidth`, `tileheight`, `layers` y `tilesets = { { name, firstgid }, ... }` en orden ascendente. Una capa usa `data` plano por filas (array Lua desde 1); su `width`/`height` toma por defecto las dimensiones del mapa. `x`/`y` son desplazamientos en tiles, `offsetx`/`offsety` en píxeles y `opacity` vale 1 por defecto. `visible = false` oculta la capa en `render` y `submit`. Los recursos de tileset se indexan por nombre y contienen `image` y `quads`; `loadQuads` crea esta estructura.
 
-Un GID cero o ausente es vacío. Un GID positivo selecciona el intervalo `firstgid` correspondiente y `quads[gid - firstgid + 1]`; se omiten los tilesets o quads individuales ausentes (un tileset existente debe tener una tabla `quads`). El renderizador guarda todo el estado gráfico, establece blanco con la opacidad de la capa, dibuja y restaura el estado. Pueden propagarse errores de datos mal formados o gráficos; la limpieza no está protegida ante errores. No decodifica flags de volteo de Tiled, no dibuja capas de objetos/grupos/imágenes, no maneja chunks infinitos ni descarta tiles fuera de pantalla.
+Un GID cero o ausente es vacío. Un GID positivo selecciona el intervalo `firstgid` correspondiente y `quads[gid - firstgid + 1]`; se omiten los tilesets o quads individuales ausentes (un tileset existente debe tener una tabla `quads`). El renderizador guarda todo el estado gráfico, establece blanco con la opacidad de la capa, dibuja y restaura el estado. Pueden propagarse errores de datos mal formados o gráficos; la limpieza no está protegida ante errores. No decodifica flags de volteo de Tiled, no dibuja capas de objetos/grupos/imágenes ni maneja chunks infinitos.
+
+### Culling opcional
+
+`cull` es opcional: omítelo o pasa `false` para recorrer cada capa completa. Pasa `true` para limitar el recorrido a un rectángulo conservador de celdas potencialmente visibles, inspeccionando los tamaños de todos los quads al dibujar cada capa. También puedes pasar una tabla con `maxQuadWidth` y `maxQuadHeight` para usar una vía rápida que no inspecciona los quads. Ambos deben ser números positivos y finitos; de lo contrario se usa la vía dinámica de `true`.
+
+El llamador debe asegurar que estos máximos cubren la anchura y altura de **todos los quads dibujables** de los tilesets del renderizador, incluidos los de mayor tamaño. Actualiza ambos límites antes del siguiente dibujo si se añaden, reemplazan o redimensionan quads o tilesets; un límite subestimado puede ocultar tiles visibles. Para invalidarlos, elimina cualquiera de los campos o usa `true` hasta actualizarlos. Las tablas se conservan por referencia: `submit` lee sus valores actuales cuando dibuja cada callback, no al encolarlo. Con `true` siempre se recalculan las dimensiones y se observan los cambios de quads.
+
+El culling usa la transformación gráfica y el scissor actuales; sin scissor usa las dimensiones del canvas activo o de la ventana, no las de un viewport de cámara sin recorte. Tiene en cuenta desplazamientos de capa, rotación y zoom, y aún puede dibujar celdas fuera del área visible. Funciona con o sin cámara. Ambas vías leen el estado gráfico al dibujar. Si no se pueden determinar límites seguros —por ejemplo, con un shader activo, estado gráfico ausente o inválido, dimensiones de tile inválidas o quads que no se pueden inspeccionar en la vía dinámica— el renderizador vuelve a recorrer la capa completa. El culling es una optimización, no garantiza menos llamadas de dibujo ni menor tiempo de CPU. Mide su efecto con `tilemap.cells` y `tilemap.render_ms` en la [guía de rendimiento](../guides/performance.md).
+
+```lua
+renderer:render(true) -- inspecciona los quads dinámicamente al dibujar
+local bounds = { maxQuadWidth = 16, maxQuadHeight = 16 } -- solo si caben todos los quads
+renderer:submit(pipeline, bounds) -- reutiliza los límites y aplica culling al dibujar
+-- Tras ampliar un quad, actualiza los límites antes de dibujar o invalídalos:
+bounds.maxQuadWidth = nil -- usa inspección dinámica hasta restaurar los límites
+```
+
+Para comparar de forma reproducible la CPU con el mapa village del juego y gráficos simulados, ejecuta `luajit tests/tilemap_benchmark.lua --benchmark` desde la raíz del repositorio. No es una medición de GPU ni del renderizado real de LÖVE.
 
 ## Consultas de mapas de Tiled
 

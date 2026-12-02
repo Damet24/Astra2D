@@ -52,12 +52,16 @@ function CollisionSystem.init(world)
 end
 
 function CollisionSystem.update(world)
+    local profiler = world.profiler
+    local started = profiler and profiler:start()
     local contacts = world.pendingContacts or {}
     world.pendingContacts = {}
+    if profiler then profiler:add("collision.contacts", #contacts) end
 
     for _, contact in ipairs(contacts) do
         world.events:emit(contact.name, contact)
     end
+    if profiler then profiler:finish("collision.update_ms", started) end
 end
 
 return CollisionSystem

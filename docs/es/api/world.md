@@ -10,7 +10,7 @@ Salvo donde se indique un retorno, los métodos no devuelven valores. Los nombre
 | --- | --- |
 | `createEntity()` | Devuelve un ID numérico nuevo, que comienza en 1 por mundo y aumenta de forma monotónica. |
 | `destroyEntity(entity)` | Marca un ID existente para borrado; ignora IDs desconocidos. Sigue apareciendo en consultas hasta el vaciado. |
-| `flushDestroy()` | Elimina las entidades marcadas y todos sus componentes; destruye su `RigidBody.body` actual si existe y no está destruido. Vacía el conjunto pendiente. |
+| `flushDestroy()` | Elimina las entidades marcadas y todos sus componentes; destruye su `RigidBody.body` actual si existe y no está destruido. Desuscribe automáticamente sus listeners de colisión asociados a la entidad. Vacía el conjunto pendiente. |
 | `addComponent(entity, name, data)` | Guarda o reemplaza los datos bajo el nombre; si `data` es `nil` o `false`, guarda `{}`. Falla con `Invalid entity` si el ID no está vivo. |
 | `getComponent(entity, name)` | Devuelve los datos almacenados o `nil`; no valida la entidad. |
 | `hasComponent(entity, name)` | Devuelve si el valor almacenado no es `nil`. |
@@ -28,7 +28,7 @@ Los sistemas incluidos son `movementSystem`, `physicsMovementSystem`, `physicsSy
 
 ## Callbacks de colisión
 
-`onCollisionStarted(entity, callback)` y `onCollisionEnded(entity, callback)` registran un listener solo para los contactos que implican a una entidad viva concreta. Validan con `Invalid entity` un ID desconocido o ya eliminado y con `callback must be a function` un callback que no sea función. El callback se llama como `callback(otherEntity, collision)` cuando se despachan los eventos; se omiten los contactos si alguna de las dos entidades no existe o está pendiente de borrado. Ambos métodos devuelven una función de desuscripción: al llamarla, el listener se desactiva de inmediato y se encola su eliminación de `world.events`. Esa eliminación se aplica en el siguiente vaciado del gestor de eventos, que ocurre al final de cada despacho.
+`onCollisionStarted(entity, callback)` y `onCollisionEnded(entity, callback)` registran un listener solo para los contactos que implican a una entidad viva concreta. Validan con `Invalid entity` un ID desconocido o ya eliminado y con `callback must be a function` un callback que no sea función. El callback se llama como `callback(otherEntity, collision)` cuando se despachan los eventos; se omiten los contactos si alguna de las dos entidades no existe o está pendiente de borrado. Ambos métodos devuelven una función de desuscripción: al llamarla, el listener se desactiva de inmediato y se encola su eliminación de `world.events`. `flushDestroy()` desuscribe automáticamente todos esos listeners de cada entidad destruida, incluso los registrados después de marcarla para borrado; no afecta a los listeners de otras entidades ni a los registrados directamente en `world.events`. En ambos casos, la eliminación del gestor de eventos se aplica en su siguiente vaciado, que ocurre al final de cada despacho. Es seguro llamar de nuevo a la función de desuscripción.
 
 La tabla `collision` proporciona campos relativos a la entidad registrada y campos en el orden original de las fixtures:
 

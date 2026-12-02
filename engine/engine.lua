@@ -148,6 +148,11 @@ function Engine.new(config)
     self.context.events = self.events
     self.context.timers = self.timers
     self.context.counters = self.counters
+    if config.profiler then
+        local options = config.profiler == true and {} or config.profiler
+        self.profiler = require("engine.core.profiler").new(options)
+        self.context.profiler = self.profiler
+    end
 
     self.sceneLoader = SceneLoader.new({
         scenesPath = config.scenesPath,
@@ -202,19 +207,53 @@ function Engine:update(dt)
         return
     end
 
+    local profiler = self.profiler
+    if profiler then
+        profiler:beginFrame(dt)
+        local updateStart = profiler:start()
+        local started = profiler:start()
+        self.timers:update(dt)
+        profiler:finish("engine.timers_ms", started)
+        started = profiler:start()
+        self.events:dispatch()
+        profiler:finish("engine.events_ms", started)
+        started = profiler:start()
+        self.inputManager:update()
+        profiler:finish("engine.input_ms", started)
+        started = profiler:start()
+        self.sceneManager:update(dt)
+        profiler:finish("engine.scenes_ms", started)
+        started = profiler:start()
+        self.audioManager:update(dt)
+        profiler:finish("engine.audio_ms", started)
+        started = profiler:start()
+        self.inputManager:reset()
+        profiler:finish("engine.input_ms", started)
+        profiler:finish("engine.update_ms", updateStart)
+        return
+    end
+
     self.timers:update(dt)
     self.events:dispatch()
-
     self.inputManager:update()
-
     self.sceneManager:update(dt)
     self.audioManager:update(dt)
-
     self.inputManager:reset()
 end
 
 function Engine:draw()
     if not self.loaded or self.closed then
+        return
+    end
+
+    local profiler = self.profiler
+    if profiler then
+        local started = profiler:start()
+        self.viewport.beginDraw()
+        self.sceneManager:draw()
+        self.viewport.endDraw()
+        profiler:finish("engine.draw_ms", started)
+        profiler:graphicsStats()
         return
     end
 
@@ -228,6 +267,7 @@ function Engine:quit()
         return
     end
 
+    if self.profiler then self.profiler:endFrame() end
     self.sceneManager:clear()
     self.sceneManager:processPendingOperations()
     self.audioManager:shutdown()

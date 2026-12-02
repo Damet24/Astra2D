@@ -8,13 +8,31 @@ The tilemap modules have separate responsibilities. `require("engine.tilemap.til
 
 | Method | Parameters and effect |
 | --- | --- |
-| `renderLayer(layer)` | Draws one layer immediately, regardless of type or visibility. |
-| `render()` | Draws visible `tilelayer` entries in `map.layers` order. |
-| `submit(pipeline)` | Adds a callback for each visible `tilelayer`, at `layer.properties.layer` or its 1-based position in `map.layers` (including non-tile layers). The pipeline validates the layer. |
+| `renderLayer(layer, cull)` | Draws one layer immediately, regardless of type or visibility. |
+| `render(cull)` | Draws visible `tilelayer` entries in `map.layers` order. |
+| `submit(pipeline, cull)` | Adds a callback for each visible `tilelayer`, at `layer.properties.layer` or its 1-based position in `map.layers` (including non-tile layers). The pipeline validates the layer. |
 
 The finite Tiled-style map needs `width`, `height`, `tilewidth`, `tileheight`, `layers`, and ascending `tilesets = { { name, firstgid }, ... }`. A layer uses flat row-major `data` (1-based Lua array); its `width`/`height` default to the map dimensions. `x`/`y` are tile offsets, `offsetx`/`offsety` pixel offsets, and `opacity` defaults to 1. `visible = false` hides a layer in `render` and `submit`. Tileset resources are keyed by name and contain `image` and `quads`; `loadQuads` creates this structure.
 
-A zero or missing GID is empty. A positive GID selects the corresponding `firstgid` range and `quads[gid - firstgid + 1]`; missing tilesets or individual quads are skipped (an existing tileset must have a `quads` table). The renderer pushes all graphics state, sets white with layer opacity, draws, and pops. Malformed data or graphics errors may propagate; cleanup is not protected on error. It does not decode Tiled flip flags, render object/group/image layers, handle infinite chunks or cull tiles.
+A zero or missing GID is empty. A positive GID selects the corresponding `firstgid` range and `quads[gid - firstgid + 1]`; missing tilesets or individual quads are skipped (an existing tileset must have a `quads` table). The renderer pushes all graphics state, sets white with layer opacity, draws, and pops. Malformed data or graphics errors may propagate; cleanup is not protected on error. It does not decode Tiled flip flags, render object/group/image layers or handle infinite chunks.
+
+### Optional culling
+
+`cull` is optional: omit it or pass `false` to traverse each entire layer. Pass `true` to restrict traversal to a conservative rectangle of potentially visible cells, inspecting all quad sizes on each layer draw. Alternatively, pass a table with `maxQuadWidth` and `maxQuadHeight` for a faster path that does not inspect quads. Both must be positive finite numbers; otherwise the renderer uses the dynamic `true` path.
+
+The caller must ensure these maxima cover the width and height of **every drawable quad** in the renderer's tilesets, including oversized quads. Update both bounds before the next draw when quads or tilesets are added, replaced, or resized; an underestimated bound can hide visible tiles. To invalidate the bounds, remove either field or use `true` until updated. Tables are held by reference: `submit` reads their current values when each callback draws, not when it is submitted. `true` always recomputes dimensions and observes quad changes.
+
+Culling uses the current graphics transform and scissor; without a scissor it uses the active canvas or window dimensions, not an unclipped camera viewport. It accounts for layer offsets, rotation and zoom, and may still draw cells outside the visible area. It works with or without a camera. Graphics state is read at draw time in both paths. If safe bounds cannot be determined—for example, with an active shader, unavailable or invalid graphics state, invalid tile dimensions, or uninspectable quads in the dynamic path—the renderer falls back to traversing the entire layer. Culling is an optimization, not a guarantee of fewer draws or lower CPU time. Measure its effect with `tilemap.cells` and `tilemap.render_ms` in the [performance guide](../guides/performance.md).
+
+```lua
+renderer:render(true) -- dynamically inspect quads at draw time
+local bounds = { maxQuadWidth = 16, maxQuadHeight = 16 } -- only if all quads fit
+renderer:submit(pipeline, bounds) -- reuse bounds; cull when the pipeline draws
+-- After enlarging a quad, update bounds before drawing, or invalidate them:
+bounds.maxQuadWidth = nil -- use dynamic inspection until bounds are restored
+```
+
+For a reproducible CPU-only comparison using the game’s village map and mocked graphics, run `luajit tests/tilemap_benchmark.lua --benchmark` from the repository root. This is not a GPU or real LÖVE rendering benchmark.
 
 ## Tiled map queries
 
